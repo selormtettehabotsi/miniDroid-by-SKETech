@@ -4,10 +4,13 @@ Copyright (c) 2026 SKETech. MIT License.
 
   miniDroid.ps1              start the desktop
   miniDroid.ps1 -Windowed    start in a window instead of full screen
+Options:
+  -Serial <id>       which phone to use when several are connected (see "adb devices")
 #>
 [CmdletBinding()]
 param(
-    [switch]$Windowed
+    [switch]$Windowed,
+    [string]$Serial
 )
 
 $scrcpyVersion = '5.1'
@@ -46,4 +49,23 @@ function Install-Scrcpy {
     }
     catch { Stop-WithMessage "Could not download scrcpy: $($_.Exception.Message)" }
     finally { Remove-Item $zip -ErrorAction SilentlyContinue }
+}
+
+function Select-Phone {
+    & $adb start-server 2>$null
+    $all = @(& $adb devices -l | ForEach-Object {
+        if ($_ -match '^(\S+)\s+(device|unauthorized|offline)\b(.*)$') {
+            $id = $Matches[1]; $state = $Matches[2]
+            $model = if ($Matches[3] -match 'model:(\S+)') { $Matches[1] -replace '_', ' ' }
+            [pscustomobject]@{ Model = $model; Serial = $id; State = $state }
+        }
+    })
+    if ($Serial) { $all = @($all | Where-Object Serial -eq $Serial) }
+    if (-not $all) { Stop-WithMessage "No phone found.`n`nPlug it in with a USB data cable and check that USB debugging is on." }
+    $ready = @($all | Where-Object State -eq 'device')
+    if (-not $ready) { Stop-WithMessage "The phone hasn't allowed this PC yet.`n`nUnlock it, accept the USB debugging prompt, then try again." }
+    if ($ready.Count -eq 1) { return $ready[0].Serial }
+    $pick = $ready | Out-GridView -Title 'miniDroid: choose a phone' -OutputMode Single
+    if (-not $pick) { exit 0 }
+    $pick.Serial
 }
