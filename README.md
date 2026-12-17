@@ -42,3 +42,22 @@ powershell -ExecutionPolicy Bypass -File miniDroid.ps1 -Windowed
 | `-Shortcut` | Adds a shortcut to your Windows desktop |
 | `-Restore` | Puts the phone back to normal |
 | `-Uninstall` | Puts the phone back, and removes the app and its settings |
+
+## Compatibility
+
+miniDroid needs Android 8.0 or newer. It has been tested on:
+
+| Device | Android | Result |
+|---|---|---|
+| Samsung Galaxy Grand Prime (SM-G530H, under 1 GB RAM, LineageOS 18.1) | 11 | Works |
+| Google Pixel 6 emulator | 15 | Works |
+
+Other phones should work but are **untested**. Phone makers change how Android handles windows, so some may behave differently. Please open an issue with your phone's model and Android version, whether it works or not.
+
+Known limits:
+
+- The dock disappears while the Settings app is open. Android does this for security.
+- Android limits the desktop to twice the phone's screen width, so low-resolution phones look a little soft.
+- Sound plays on the PC on Android 11 and newer. On low-memory phones it stays on the phone.
+- Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
+- The PC side runs only on Windows for now. Help with macOS and Linux is welcome.
