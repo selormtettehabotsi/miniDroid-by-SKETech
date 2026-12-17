@@ -4,6 +4,7 @@ Copyright (c) 2026 SKETech. MIT License.
 
   miniDroid.ps1              start the desktop
   miniDroid.ps1 -Windowed    start in a window instead of full screen
+  miniDroid.ps1 -Restore     only put the phone back to normal
 Options:
   -Serial <id>       which phone to use when several are connected (see "adb devices")
   -Size <W>x<H>      desktop resolution, instead of the automatic one
@@ -11,7 +12,7 @@ Options:
 #>
 [CmdletBinding()]
 param(
-    [switch]$Windowed,
+    [switch]$Windowed, [switch]$Restore,
     [string]$Serial,
     [ValidatePattern('^(\d+x\d+)?$')][string]$Size,
     [ValidateRange(0.5, 2.0)][double]$TextScale = 1
@@ -197,4 +198,5 @@ $adb = if (Test-Path $sdkAdb) { $sdkAdb } else { "$scrcpyDir\adb.exe" }
 $env:ADB = $adb
 $phone = Select-Phone
 
-Start-Desktop
+if ($Restore) { Restore-Phone }
+else { Start-Desktop }
