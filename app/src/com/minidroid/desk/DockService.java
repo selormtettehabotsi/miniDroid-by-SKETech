@@ -1,0 +1,101 @@
+package com.minidroid.desk;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.IBinder;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+
+/** A dock that stays above the app windows. */
+public class DockService extends Service {
+    // Label fragments of the apps to pin, in order; ones that are not installed are skipped.
+    private static final String[] PINNED = {"files", "browser", "chrome", "gallery", "camera", "messag", "settings"};
+
+    private WindowManager wm;
+    private View dock;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent i, int flags, int id) {
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel("dock", "Dock", NotificationManager.IMPORTANCE_MIN));
+        startForeground(1, new Notification.Builder(this, "dock")
+                .setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("miniDroid desktop is on")
+                .setContentText("By SKETech").build());
+        if (dock == null) show();
+        return START_NOT_STICKY;
+    }
+
+    @Override public void onDestroy() { hide(); super.onDestroy(); }
+
+    private void hide() {
+        if (dock != null) wm.removeView(dock);
+        dock = null;
+    }
+
+    private void show() {
+        wm = getSystemService(WindowManager.class);
+        if (!Settings.canDrawOverlays(this)) return;
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8), dp(5), dp(12), dp(5));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xE6182428);
+        bg.setCornerRadius(dp(14));
+        bar.setBackground(bg);
+
+        TextView apps = new TextView(this);
+        apps.setText("Apps");
+        apps.setTextColor(Color.WHITE);
+        apps.setTextSize(14);
+        apps.setGravity(Gravity.CENTER);
+        apps.setPadding(dp(10), dp(8), dp(10), dp(8));
+        apps.setOnClickListener(v -> startActivity(
+                new Intent(this, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        bar.addView(apps);
+
+        for (Apps.App a : pinned()) {
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(a.icon);
+            iv.setContentDescription(a.label);
+            iv.setTooltipText(a.label);
+            iv.setPadding(dp(5), dp(2), dp(5), dp(2));
+            iv.setOnClickListener(v -> Apps.open(this, a));
+            bar.addView(iv, dp(46), dp(40));
+        }
+
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lp.y = dp(6);
+        lp.setTitle("miniDroid dock");
+        wm.addView(bar, lp);
+        dock = bar;
+    }
+
+    private List<Apps.App> pinned() {
+        List<Apps.App> all = Apps.load(this), out = new ArrayList<>();
+        for (String p : PINNED)
+            for (Apps.App a : all)
+                if (a.label.toLowerCase().contains(p) && !out.contains(a)) { out.add(a); break; }
+        return out;
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+}

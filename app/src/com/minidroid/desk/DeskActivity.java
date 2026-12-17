@@ -1,6 +1,7 @@
 package com.minidroid.desk;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -106,6 +107,7 @@ public class DeskActivity extends Activity {
         super.onStart();
         all = Apps.load(this);
         filter();
+        startForegroundService(new Intent(this, DockService.class));
     }
 
     @Override public void onBackPressed() { search.setText(""); }
