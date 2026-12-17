@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
@@ -38,6 +39,12 @@ public class DockService extends Service {
                 .setContentText("By SKETech").build());
         if (dock == null) show();
         return START_NOT_STICKY;
+    }
+
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        hide();
+        show();
     }
 
     @Override public void onDestroy() { hide(); super.onDestroy(); }
