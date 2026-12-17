@@ -31,7 +31,26 @@ $scrcpyDir     = "$PSScriptRoot\scrcpy\scrcpy-win64-v$scrcpyVersion"
 
 Add-Type -AssemblyName System.Windows.Forms
 
+function Show-Progress($text) {
+    if (-not $script:splash) {
+        $script:splash = New-Object Windows.Forms.Form -Property @{
+            Text = 'miniDroid setup'; Width = 380; Height = 130; StartPosition = 'CenterScreen'
+            FormBorderStyle = 'FixedDialog'; ControlBox = $false; TopMost = $true; BackColor = 'White'
+        }
+        $label = New-Object Windows.Forms.Label -Property @{ Dock = 'Fill'; TextAlign = 'MiddleCenter'; Font = 'Segoe UI,11' }
+        $script:splash.Controls.Add($label)
+        $script:splash.Show()
+    }
+    $script:splash.Controls[0].Text = $text
+    $script:splash.Refresh()
+}
+
+function Hide-Progress {
+    if ($script:splash) { $script:splash.Close(); $script:splash = $null }
+}
+
 function Stop-WithMessage($text) {
+    Hide-Progress
     [void][Windows.Forms.MessageBox]::Show($text, 'miniDroid')
     exit 1
 }
@@ -46,6 +65,7 @@ function Invoke-Phone([string]$command) {
 
 function Install-Scrcpy {
     if (Test-Path "$scrcpyDir\scrcpy.exe") { return }
+    Show-Progress "Downloading scrcpy $scrcpyVersion..."
     $zip = "$PSScriptRoot\scrcpy-download.zip"
     try {
         [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
@@ -139,6 +159,7 @@ function Get-DesktopSize {
 # Floating windows are switched on by two developer settings that many Android versions only read at startup.
 function Enable-FloatingWindows {
     $keys = 'enable_freeform_support', 'force_resizable_activities'
+    Hide-Progress
     $off = @($keys | Where-Object { (Invoke-Phone "settings get global $_") -ne '1' })
     if (-not $off) { return }
     if (-not (Confirm-Choice "First-time setup: miniDroid needs to turn on two developer settings for floating windows, then restart the phone once.`n`nSave anything open on the phone. Continue?")) { exit 0 }
@@ -146,6 +167,7 @@ function Enable-FloatingWindows {
     if ((Invoke-Phone "settings get global $($off[0])") -ne '1') {
         Stop-WithMessage "The phone refused the change.`n`nOn Xiaomi, Redmi and POCO phones, also turn on 'USB debugging (Security settings)' in Developer options."
     }
+    Show-Progress 'Restarting the phone. This can take a few minutes...'
     & $adb -s $phone reboot
     Start-Sleep 15
     for ($i = 0; $i -lt 100; $i++) {
@@ -153,6 +175,7 @@ function Enable-FloatingWindows {
         Start-Sleep 3
     }
     Start-Sleep 10
+    Hide-Progress
     [void][Windows.Forms.MessageBox]::Show('Unlock the phone, then click OK.', 'miniDroid')
 }
 
@@ -167,6 +190,7 @@ function Start-Desktop {
     $sdk = [int](Invoke-Phone 'getprop ro.build.version.sdk')
     if ($sdk -lt 26) { Stop-WithMessage 'miniDroid needs Android 8.0 or newer.' }
     Enable-FloatingWindows
+    Show-Progress 'Starting the desktop...'
     Install-App
     $desk = Get-DesktopSize
     Save-PhoneState
@@ -187,9 +211,10 @@ function Start-Desktop {
         $slow = (Invoke-Phone 'getprop ro.config.low_ram') -eq 'true'
         if ($sdk -lt 30 -or $slow) { $opts += '--no-audio' }   # sound forwarding needs Android 11 and some spare power
         if (-not $Windowed) { $opts += '--fullscreen' }
+        Hide-Progress
         & "$scrcpyDir\scrcpy.exe" $opts
     }
-    finally { Restore-Phone }
+    finally { Hide-Progress; Restore-Phone }
 }
 
 function New-DesktopShortcut {
@@ -203,6 +228,7 @@ function New-DesktopShortcut {
     Write-Host "Created $path"
 }
 
+Show-Progress 'Looking for the phone...'
 Install-Scrcpy
 if ($Shortcut) { New-DesktopShortcut; exit 0 }
 
@@ -211,6 +237,7 @@ $sdkAdb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 $adb = if (Test-Path $sdkAdb) { $sdkAdb } else { "$scrcpyDir\adb.exe" }
 $env:ADB = $adb
 $phone = Select-Phone
+if ($Uninstall -or $Restore) { Hide-Progress }
 
 if ($Uninstall) {
     if (-not (Confirm-Choice 'Remove miniDroid from the phone and put its settings back?')) { exit 0 }
