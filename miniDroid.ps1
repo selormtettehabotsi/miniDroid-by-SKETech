@@ -6,11 +6,15 @@ Copyright (c) 2026 SKETech. MIT License.
   miniDroid.ps1 -Windowed    start in a window instead of full screen
 Options:
   -Serial <id>       which phone to use when several are connected (see "adb devices")
+  -Size <W>x<H>      desktop resolution, instead of the automatic one
+  -TextScale <n>     1 is normal, 1.2 is 20% bigger
 #>
 [CmdletBinding()]
 param(
     [switch]$Windowed,
-    [string]$Serial
+    [string]$Serial,
+    [ValidatePattern('^(\d+x\d+)?$')][string]$Size,
+    [ValidateRange(0.5, 2.0)][double]$TextScale = 1
 )
 
 $scrcpyVersion = '5.1'
@@ -111,4 +115,20 @@ function Restore-Phone {
 
     # Keep the saved state if the phone was unplugged, so Restore can finish the job later.
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
+}
+
+# Matches the PC screen's shape, within what Android allows (twice the phone's own
+# width) and without asking a phone to draw far more pixels than its screen has.
+function Get-DesktopSize {
+    if ($Size) { $w, $h = $Size -split 'x' | ForEach-Object { [int]$_ } }
+    else {
+        $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        if ((Invoke-Phone 'wm size') -notmatch 'Physical size: (\d+)x(\d+)') { Stop-WithMessage 'Could not read the phone''s screen size.' }
+        $pw = [int]$Matches[1]; $ph = [int]$Matches[2]
+        $scale = (1, (2 * $pw / $screen.Width), (2 * $ph / $screen.Height), (1920 / $screen.Width),
+                  [math]::Sqrt(1.3 * $pw * $ph / ($screen.Width * $screen.Height)) | Measure-Object -Minimum).Minimum
+        $w = [int][math]::Floor($screen.Width * $scale / 2) * 2
+        $h = [int][math]::Floor($screen.Height * $scale / 2) * 2
+    }
+    [pscustomobject]@{ Size = "${w}x${h}"; Density = [int][math]::Round([math]::Max(72, $h * 0.23 * $TextScale)) }
 }
