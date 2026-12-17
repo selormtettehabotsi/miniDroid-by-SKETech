@@ -132,3 +132,23 @@ function Get-DesktopSize {
     }
     [pscustomobject]@{ Size = "${w}x${h}"; Density = [int][math]::Round([math]::Max(72, $h * 0.23 * $TextScale)) }
 }
+
+# Floating windows are switched on by two developer settings that many Android versions only read at startup.
+function Enable-FloatingWindows {
+    $keys = 'enable_freeform_support', 'force_resizable_activities'
+    $off = @($keys | Where-Object { (Invoke-Phone "settings get global $_") -ne '1' })
+    if (-not $off) { return }
+    if (-not (Confirm-Choice "First-time setup: miniDroid needs to turn on two developer settings for floating windows, then restart the phone once.`n`nSave anything open on the phone. Continue?")) { exit 0 }
+    foreach ($k in $off) { [void](Invoke-Phone "settings put global $k 1") }
+    if ((Invoke-Phone "settings get global $($off[0])") -ne '1') {
+        Stop-WithMessage "The phone refused the change.`n`nOn Xiaomi, Redmi and POCO phones, also turn on 'USB debugging (Security settings)' in Developer options."
+    }
+    & $adb -s $phone reboot
+    Start-Sleep 15
+    for ($i = 0; $i -lt 100; $i++) {
+        if ((& $adb -s $phone shell getprop sys.boot_completed 2>$null) -eq '1') { break }
+        Start-Sleep 3
+    }
+    Start-Sleep 10
+    [void][Windows.Forms.MessageBox]::Show('Unlock the phone, then click OK.', 'miniDroid')
+}
