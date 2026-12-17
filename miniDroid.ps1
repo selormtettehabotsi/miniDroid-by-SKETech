@@ -6,6 +6,7 @@ Copyright (c) 2026 SKETech. MIT License.
   miniDroid.ps1 -Windowed    start in a window instead of full screen
   miniDroid.ps1 -Restore     only put the phone back to normal
   miniDroid.ps1 -Uninstall   put the phone back, and remove the app and its settings
+  miniDroid.ps1 -Shortcut    add a shortcut to the Windows desktop
 Options:
   -Serial <id>       which phone to use when several are connected (see "adb devices")
   -Size <W>x<H>      desktop resolution, instead of the automatic one
@@ -13,7 +14,7 @@ Options:
 #>
 [CmdletBinding()]
 param(
-    [switch]$Windowed, [switch]$Restore, [switch]$Uninstall,
+    [switch]$Windowed, [switch]$Restore, [switch]$Uninstall, [switch]$Shortcut,
     [string]$Serial,
     [ValidatePattern('^(\d+x\d+)?$')][string]$Size,
     [ValidateRange(0.5, 2.0)][double]$TextScale = 1
@@ -191,7 +192,19 @@ function Start-Desktop {
     finally { Restore-Phone }
 }
 
+function New-DesktopShortcut {
+    $path = "$([Environment]::GetFolderPath('Desktop'))\miniDroid Desktop.lnk"
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+    $link.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $link.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSScriptRoot\miniDroid.ps1`""
+    $link.WorkingDirectory = $PSScriptRoot
+    $link.IconLocation = "$scrcpyDir\scrcpy.exe,0"
+    $link.Save()
+    Write-Host "Created $path"
+}
+
 Install-Scrcpy
+if ($Shortcut) { New-DesktopShortcut; exit 0 }
 
 # Prefer Android Studio's adb if there is one, so the two don't keep restarting each other's server.
 $sdkAdb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
