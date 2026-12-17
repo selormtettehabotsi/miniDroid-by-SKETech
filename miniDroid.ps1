@@ -33,3 +33,17 @@ function Confirm-Choice($text) {
 function Invoke-Phone([string]$command) {
     (& $script:adb -s $script:phone shell $command | Out-String).Trim()
 }
+
+function Install-Scrcpy {
+    if (Test-Path "$scrcpyDir\scrcpy.exe") { return }
+    $zip = "$PSScriptRoot\scrcpy-download.zip"
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest "https://github.com/Genymobile/scrcpy/releases/download/v$scrcpyVersion/scrcpy-win64-v$scrcpyVersion.zip" -OutFile $zip -UseBasicParsing -ErrorAction Stop
+        if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $scrcpySha256) { throw 'the downloaded file failed its safety check' }
+        Expand-Archive $zip "$PSScriptRoot\scrcpy" -Force -ErrorAction Stop
+    }
+    catch { Stop-WithMessage "Could not download scrcpy: $($_.Exception.Message)" }
+    finally { Remove-Item $zip -ErrorAction SilentlyContinue }
+}
