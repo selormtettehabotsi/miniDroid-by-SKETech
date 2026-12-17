@@ -61,3 +61,22 @@ Known limits:
 - Sound plays on the PC on Android 11 and newer. On low-memory phones it stays on the phone.
 - Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
 - The PC side runs only on Windows for now. Help with macOS and Linux is welcome.
+
+## How it works
+
+Android can show apps on a separate virtual display, but it turns that off on low-memory phones. miniDroid uses the phone's main display instead: it temporarily gives it the shape of your PC's screen, opens apps in Android's built-in freeform windows, and shows the result with scrcpy.
+
+| Path | Purpose |
+|---|---|
+| `miniDroid.ps1` | Sets up the phone, runs scrcpy, restores the phone |
+| `app/` | The phone app: desktop, dock, and a keyboard with no on-screen keys |
+| `app/build.ps1` | Builds the app with the Android SDK (no Gradle) |
+| `package.ps1` | Makes the release zip |
+
+### What it changes on the phone
+
+During a session: screen size and density, home screen, and keyboard. These are restored when you stop. If the phone's clock is more than an hour wrong, it is set to match the PC.
+
+Until you run `-Uninstall`: the miniDroid app, its permission to draw over other apps, and two developer settings (`enable_freeform_support` and `force_resizable_activities`).
+
+The phone app has no internet permission and collects nothing.
