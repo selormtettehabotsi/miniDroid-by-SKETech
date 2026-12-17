@@ -80,3 +80,13 @@ During a session: screen size and density, home screen, and keyboard. These are 
 Until you run `-Uninstall`: the miniDroid app, its permission to draw over other apps, and two developer settings (`enable_freeform_support` and `force_resizable_activities`).
 
 The phone app has no internet permission and collects nothing.
+
+## Build it yourself
+
+Install Android Studio with an SDK platform and build tools, then run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File app\build.ps1
+```
+
+Your build is signed with your own key. If the official app is already on the phone, uninstall it first.
