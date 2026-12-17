@@ -152,3 +152,10 @@ function Enable-FloatingWindows {
     Start-Sleep 10
     [void][Windows.Forms.MessageBox]::Show('Unlock the phone, then click OK.', 'miniDroid')
 }
+
+function Install-App {
+    if ((Invoke-Phone "dumpsys package $app") -match 'versionCode=(\d+)' -and [int]$Matches[1] -eq $appVersion) { return }
+    if (-not (Test-Path $apk)) { Stop-WithMessage "app\miniDroid.apk is missing.`n`nDownload a release, or build it with app\build.ps1." }
+    $result = & $adb -s $phone install -r $apk 2>&1 | Out-String
+    if ($result -notmatch 'Success') { Stop-WithMessage "Could not install the miniDroid app on the phone.`n`n$($result.Trim())" }
+}
