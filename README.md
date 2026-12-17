@@ -14,6 +14,8 @@ By **SKETech**. See [the team](#the-team).
 
 ## Get started
 
+New to this? Follow the [step-by-step guide](docs/HOW-TO-USE.md).
+
 1. On the phone, open **Settings > About phone** and tap **Build number** 7 times. Then open **Developer options** and turn on **USB debugging**.
 2. Download the latest `miniDroid` zip from this project's Releases page and extract it.
 3. Plug in the phone and accept the USB debugging prompt.
