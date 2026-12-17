@@ -24,3 +24,21 @@ The first run downloads [scrcpy](https://github.com/Genymobile/scrcpy), installs
 Press **Alt + F4** to stop. The phone's own screen size, home screen and keyboard come back, and any floating windows close.
 
 If the cable came out and the phone looks wrong, plug it back in and double-click **Restore phone.cmd**.
+
+## Options
+
+Run these in PowerShell from the miniDroid folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File miniDroid.ps1 -Windowed
+```
+
+| Option | What it does |
+|---|---|
+| `-Windowed` | Starts in a window instead of full screen |
+| `-Size 1280x720` | Sets the desktop resolution |
+| `-TextScale 1.2` | Makes everything 20% bigger |
+| `-Serial <id>` | Picks a phone when several are connected |
+| `-Shortcut` | Adds a shortcut to your Windows desktop |
+| `-Restore` | Puts the phone back to normal |
+| `-Uninstall` | Puts the phone back, and removes the app and its settings |
