@@ -228,6 +228,11 @@ function New-DesktopShortcut {
     Write-Host "Created $path"
 }
 
+# Two sessions at once would fight over the phone's settings.
+$lock = New-Object Threading.Mutex $false, 'miniDroid-session'
+try { $free = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $free = $true }
+if (-not $free) { Stop-WithMessage 'miniDroid is already starting or running.' }
+
 Show-Progress 'Looking for the phone...'
 Install-Scrcpy
 if ($Shortcut) { New-DesktopShortcut; exit 0 }
