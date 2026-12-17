@@ -69,3 +69,46 @@ function Select-Phone {
     if (-not $pick) { exit 0 }
     $pick.Serial
 }
+
+function Get-StateFile {
+    "$PSScriptRoot\state\$($script:phone -replace '[^\w.-]', '_').json"
+}
+
+# Remembers the phone's own setup. An existing file means the last session never
+# finished restoring, so it still holds the real originals and must be kept.
+function Save-PhoneState {
+    $file = Get-StateFile
+    if (Test-Path $file) { return }
+    $homeApp = (Invoke-Phone 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME') -split '\r?\n' | Select-Object -Last 1
+    $wmSize = Invoke-Phone 'wm size'; $wmDensity = Invoke-Phone 'wm density'
+    $state = @{
+        home    = if ($homeApp -match '^[\w.]+/[\w.$]+$' -and $homeApp -notlike "$app/*" -and $homeApp -notlike 'android/*') { $homeApp } else { '' }
+        ime     = Invoke-Phone 'settings get secure default_input_method'
+        size    = if ($wmSize -match 'Override size: (\d+x\d+)') { $Matches[1] } else { 'reset' }
+        density = if ($wmDensity -match 'Override density: (\d+)') { $Matches[1] } else { 'reset' }
+    }
+    New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+    $state | ConvertTo-Json | Out-File $file -Encoding ascii
+}
+
+function Restore-Phone {
+    $file = Get-StateFile
+    $state = if (Test-Path $file) { Get-Content $file -Raw | ConvertFrom-Json }
+
+    # Close floating windows; they would be stuck off-screen on the phone's own display.
+    $id = $null
+    foreach ($line in (Invoke-Phone 'am stack list') -split '\r?\n') {
+        if ($line -match '^(?:Root)?(?:Stack|Task) id=(\d+)') { $id = $Matches[1] }
+        elseif ($id -and $line -match 'mWindowingMode=freeform') { [void](Invoke-Phone "am stack remove $id"); $id = $null }
+    }
+
+    if ($state.ime -match '/') { [void](Invoke-Phone "ime set '$($state.ime)'") }
+    [void](Invoke-Phone "ime disable $deskIme")
+    if ($state.home) { [void](Invoke-Phone "cmd package set-home-activity '$($state.home)'") }
+    $size = if ($state.size) { $state.size } else { 'reset' }
+    $density = if ($state.density) { $state.density } else { 'reset' }
+    [void](Invoke-Phone "am force-stop $app; wm size $size; wm density $density; input keyevent KEYCODE_HOME")
+
+    # Keep the saved state if the phone was unplugged, so Restore can finish the job later.
+    if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
+}
