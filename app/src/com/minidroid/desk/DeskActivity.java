@@ -4,11 +4,14 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -16,10 +19,11 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The desktop: a grid of every app. */
+/** The desktop: a search box and a grid of every app. */
 public class DeskActivity extends Activity {
     private List<Apps.App> all = new ArrayList<>();
     private final List<Apps.App> shown = new ArrayList<>();
+    private EditText search;
     private final BaseAdapter adapter = new BaseAdapter() {
         @Override public int getCount() { return shown.size(); }
         @Override public Object getItem(int p) { return shown.get(p); }
@@ -59,6 +63,21 @@ public class DeskActivity extends Activity {
         getWindow().setStatusBarColor(0x33000000);
         getWindow().setNavigationBarColor(0x33000000);
 
+        search = new EditText(this);
+        search.setHint("Search apps");
+        search.setHintTextColor(0xCCFFFFFF);
+        search.setTextColor(Color.WHITE);
+        search.setTextSize(15);
+        search.setSingleLine(true);
+        search.setPadding(dp(16), dp(8), dp(16), dp(8));
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(0x40000000);
+        box.setCornerRadius(dp(10));
+        search.setBackground(box);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(360), ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.setMargins(0, dp(14), 0, dp(10));
+        root.addView(search, sp);
+
         GridView grid = new GridView(this);
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setColumnWidth(dp(112));
@@ -70,6 +89,17 @@ public class DeskActivity extends Activity {
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
         grid.requestFocus();
+
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int c, int d) {}
+            @Override public void onTextChanged(CharSequence s, int a, int c, int d) { filter(); }
+            @Override public void afterTextChanged(Editable e) {}
+        });
+        search.setOnEditorActionListener((v, action, ev) -> {
+            boolean up = ev != null && ev.getAction() == android.view.KeyEvent.ACTION_UP;
+            if (!up && !shown.isEmpty()) launch(shown.get(0));
+            return true;
+        });
     }
 
     @Override protected void onStart() {
@@ -78,15 +108,17 @@ public class DeskActivity extends Activity {
         filter();
     }
 
-    @Override public void onBackPressed() {}
+    @Override public void onBackPressed() { search.setText(""); }
 
     private void launch(Apps.App a) {
+        search.setText("");
         Apps.open(this, a);
     }
 
     private void filter() {
+        String q = search.getText().toString().trim().toLowerCase();
         shown.clear();
-        shown.addAll(all);
+        for (Apps.App a : all) if (a.label.toLowerCase().contains(q)) shown.add(a);
         adapter.notifyDataSetChanged();
     }
 
