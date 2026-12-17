@@ -1,0 +1,74 @@
+# How to use miniDroid
+
+You need a Windows 10 or 11 PC, an Android phone (8.0 or newer), and a USB cable that can transfer data.
+
+## Part 1: Prepare the phone (once)
+
+1. Open **Settings > About phone**.
+2. Tap **Build number** 7 times, until it says you are a developer. On some phones it is under **Software information**.
+3. Go back and open **Developer options**. It is often under **Settings > System**.
+4. Turn on **USB debugging**.
+5. On Xiaomi, Redmi and POCO phones, also turn on **USB debugging (Security settings)**.
+
+## Part 2: Get miniDroid on the PC (once)
+
+1. Open the [latest release](https://github.com/selormtettehabotsi/miniDroid/releases/latest).
+2. Under **Assets**, download the `miniDroid` zip file.
+3. Right-click the zip and choose **Extract All**. Don't run it from inside the zip.
+
+## Part 3: Start it for the first time
+
+1. Save anything open on the phone. It will restart once.
+2. Plug the phone into the PC and unlock it.
+3. In the extracted folder, double-click **miniDroid.cmd**. If Windows shows a security warning, check that you downloaded the file from the link above before you allow it.
+4. When the phone asks **Allow USB debugging?**, tick **Always allow from this computer** and tap **Allow**. If miniDroid says the phone hasn't allowed this PC yet, double-click **miniDroid.cmd** again.
+5. Click **Yes** when miniDroid asks to set up the phone, then wait for it to restart.
+6. Unlock the phone, then click **OK** on the PC. The desktop opens in full screen.
+
+## Part 4: Start it after that
+
+Plug in and unlock the phone, then double-click **miniDroid.cmd**.
+
+## Part 5: Use the desktop
+
+| To do this | Do this |
+|---|---|
+| Open an app | Click its icon on the desktop or in the dock |
+| Find an app | Click **Search apps**, type its name and press **Enter** |
+| Move a window | Drag the bar at the top of the window |
+| Close a window | Click the **X** at its top right |
+| Go back | Right-click, or click the triangle at the bottom |
+| Return to the desktop | Click **Apps** in the dock, or the circle at the bottom |
+| Type | Click a text box and use the PC keyboard |
+| Leave or return to full screen | Press **left Alt + F** |
+
+## Part 6: Stop
+
+1. Save your work in the phone's apps. Floating windows close when you stop.
+2. Press **Alt + F4**.
+3. Wait for the phone to return to its normal screen, then unplug it.
+
+## If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| "No phone found" | Try another cable or USB port, and check that USB debugging is on |
+| "The phone hasn't allowed this PC yet" | Unlock the phone, accept the prompt, and start again |
+| The phone still looks like a desktop after stopping | Plug it in and double-click **Restore phone.cmd** |
+| The dock has disappeared | This is normal while Settings is open. Click the circle at the bottom |
+| It is slow | Close some windows. Phones with little memory manage two or three light apps |
+| Websites won't open | Check the phone's Wi-Fi. Some networks need you to sign in through the browser first |
+
+Still stuck? [Open an issue](https://github.com/selormtettehabotsi/miniDroid/issues) with your phone's model, its Android version and what happened.
+
+## Remove miniDroid
+
+1. Plug in the phone.
+2. Open the miniDroid folder, click the address bar, type `powershell` and press **Enter**.
+3. Run this, then click **Yes**:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File miniDroid.ps1 -Uninstall
+```
+
+4. Restart the phone, then delete the miniDroid folder from the PC.
