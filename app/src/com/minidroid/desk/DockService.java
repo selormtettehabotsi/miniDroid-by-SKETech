@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextClock;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,6 +78,12 @@ public class DockService extends Service {
             iv.setOnClickListener(v -> Apps.open(this, a));
             bar.addView(iv, dp(46), dp(40));
         }
+
+        TextClock clock = new TextClock(this);
+        clock.setTextColor(Color.WHITE);
+        clock.setTextSize(14);
+        clock.setPadding(dp(10), 0, 0, 0);
+        bar.addView(clock);
 
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
