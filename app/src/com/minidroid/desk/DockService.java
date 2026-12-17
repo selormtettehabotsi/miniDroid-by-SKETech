@@ -64,6 +64,7 @@ public class DockService extends Service {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xE6182428);
         bg.setCornerRadius(dp(14));
+        bg.setStroke(Math.max(1, dp(1)), 0x66FFFFFF);
         bar.setBackground(bg);
 
         TextView apps = new TextView(this);
