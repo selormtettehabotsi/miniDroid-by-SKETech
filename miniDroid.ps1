@@ -5,6 +5,7 @@ Copyright (c) 2026 SKETech. MIT License.
   miniDroid.ps1              start the desktop
   miniDroid.ps1 -Windowed    start in a window instead of full screen
   miniDroid.ps1 -Restore     only put the phone back to normal
+  miniDroid.ps1 -Uninstall   put the phone back, and remove the app and its settings
 Options:
   -Serial <id>       which phone to use when several are connected (see "adb devices")
   -Size <W>x<H>      desktop resolution, instead of the automatic one
@@ -12,7 +13,7 @@ Options:
 #>
 [CmdletBinding()]
 param(
-    [switch]$Windowed, [switch]$Restore,
+    [switch]$Windowed, [switch]$Restore, [switch]$Uninstall,
     [string]$Serial,
     [ValidatePattern('^(\d+x\d+)?$')][string]$Size,
     [ValidateRange(0.5, 2.0)][double]$TextScale = 1
@@ -198,5 +199,12 @@ $adb = if (Test-Path $sdkAdb) { $sdkAdb } else { "$scrcpyDir\adb.exe" }
 $env:ADB = $adb
 $phone = Select-Phone
 
-if ($Restore) { Restore-Phone }
+if ($Uninstall) {
+    if (-not (Confirm-Choice 'Remove miniDroid from the phone and put its settings back?')) { exit 0 }
+    Restore-Phone
+    & $adb -s $phone uninstall $app | Out-Null
+    [void](Invoke-Phone 'settings delete global enable_freeform_support; settings delete global force_resizable_activities')
+    [void][Windows.Forms.MessageBox]::Show('miniDroid has been removed from the phone. Restart it to finish.', 'miniDroid')
+}
+elseif ($Restore) { Restore-Phone }
 else { Start-Desktop }
