@@ -181,6 +181,8 @@ function Start-Desktop {
         [void](Invoke-Phone "cmd package set-home-activity $deskHome; am start -n $deskHome; ime enable $deskIme; ime set $deskIme")
 
         $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', '--video-bit-rate=4M')
+        $slow = (Invoke-Phone 'getprop ro.config.low_ram') -eq 'true'
+        if ($sdk -lt 30 -or $slow) { $opts += '--no-audio' }   # sound forwarding needs Android 11 and some spare power
         if (-not $Windowed) { $opts += '--fullscreen' }
         & "$scrcpyDir\scrcpy.exe" $opts
     }
