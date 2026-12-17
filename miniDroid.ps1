@@ -168,6 +168,12 @@ function Start-Desktop {
     $desk = Get-DesktopSize
     Save-PhoneState
     try {
+        # A badly wrong phone clock breaks secure websites, so copy this PC's time.
+        $now = [DateTimeOffset]::UtcNow
+        $phoneTime = 0L
+        if ([long]::TryParse((Invoke-Phone 'date +%s'), [ref]$phoneTime) -and [math]::Abs($now.ToUnixTimeSeconds() - $phoneTime) -gt 3600) {
+            [void](Invoke-Phone "cmd alarm set-time $($now.ToUnixTimeMilliseconds())")
+        }
         [void](Invoke-Phone "appops set $app SYSTEM_ALERT_WINDOW allow; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; wm size $($desk.Size); wm density $($desk.Density)")
         if ((Invoke-Phone 'wm size') -notmatch "Override size: $($desk.Size)") {
             Stop-WithMessage "The phone refused the desktop screen size.`n`nOn Xiaomi, Redmi and POCO phones, turn on 'USB debugging (Security settings)' in Developer options."
