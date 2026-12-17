@@ -1,0 +1,13 @@
+# Downloaded or generated
+/scrcpy/
+/state/
+/dist/
+/app/build/
+*.apk
+*.idsig
+*.zip
+*.lnk
+
+# Signing keys must never be published
+*.keystore
+*.jks
