@@ -159,3 +159,34 @@ function Install-App {
     $result = & $adb -s $phone install -r $apk 2>&1 | Out-String
     if ($result -notmatch 'Success') { Stop-WithMessage "Could not install the miniDroid app on the phone.`n`n$($result.Trim())" }
 }
+
+function Start-Desktop {
+    $sdk = [int](Invoke-Phone 'getprop ro.build.version.sdk')
+    if ($sdk -lt 26) { Stop-WithMessage 'miniDroid needs Android 8.0 or newer.' }
+    Enable-FloatingWindows
+    Install-App
+    $desk = Get-DesktopSize
+    Save-PhoneState
+    try {
+        [void](Invoke-Phone "appops set $app SYSTEM_ALERT_WINDOW allow; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; wm size $($desk.Size); wm density $($desk.Density)")
+        if ((Invoke-Phone 'wm size') -notmatch "Override size: $($desk.Size)") {
+            Stop-WithMessage "The phone refused the desktop screen size.`n`nOn Xiaomi, Redmi and POCO phones, turn on 'USB debugging (Security settings)' in Developer options."
+        }
+        [void](Invoke-Phone "cmd package set-home-activity $deskHome; am start -n $deskHome; ime enable $deskIme; ime set $deskIme")
+
+        $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', '--video-bit-rate=4M')
+        if (-not $Windowed) { $opts += '--fullscreen' }
+        & "$scrcpyDir\scrcpy.exe" $opts
+    }
+    finally { Restore-Phone }
+}
+
+Install-Scrcpy
+
+# Prefer Android Studio's adb if there is one, so the two don't keep restarting each other's server.
+$sdkAdb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+$adb = if (Test-Path $sdkAdb) { $sdkAdb } else { "$scrcpyDir\adb.exe" }
+$env:ADB = $adb
+$phone = Select-Phone
+
+Start-Desktop
