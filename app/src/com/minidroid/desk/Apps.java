@@ -35,6 +35,9 @@ final class Apps {
             App a = new App();
             a.label = r.loadLabel(pm).toString();
             a.name = new ComponentName(r.activityInfo.packageName, r.activityInfo.name);
+            // The Files icon hands over to a second activity, which would lose the window size.
+            if (a.name.getClassName().equals("com.android.documentsui.LauncherActivity"))
+                a.name = new ComponentName(a.name.getPackageName(), "com.android.documentsui.files.FilesActivity");
             a.icon = r.loadIcon(pm);
             out.add(a);
         }
