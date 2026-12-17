@@ -90,3 +90,17 @@ powershell -ExecutionPolicy Bypass -File app\build.ps1
 ```
 
 Your build is signed with your own key. If the official app is already on the phone, uninstall it first.
+
+## The team
+
+miniDroid was built by these members of SKETech:
+
+- Selorm Tetteh-Abotsi ([@selormtettehabotsi](https://github.com/selormtettehabotsi))
+- Kwesi Buabeng Bortei ([@kbbortei1](https://github.com/kbbortei1))
+
+## Credits and license
+
+- miniDroid is by **SKETech**, under the [MIT License](LICENSE).
+- Screen mirroring and control come from [scrcpy](https://github.com/Genymobile/scrcpy) by Genymobile and Romain Vimont (Apache License 2.0). It is downloaded separately and is not part of this repository.
+
+Android is a trademark of Google LLC. This project is not affiliated with Google, Samsung or Genymobile.
