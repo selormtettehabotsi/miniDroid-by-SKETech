@@ -56,7 +56,7 @@ miniDroid needs Android 8.0 or newer. It has been tested on:
 | Samsung Galaxy Grand Prime (SM-G530H, under 1 GB RAM, LineageOS 18.1) | 11 | Works |
 | Google Pixel 6 emulator | 15 | Works |
 
-Other phones should work but are **untested**. Phone makers change how Android handles windows, so some may behave differently. Please open an issue with your phone's model and Android version, whether it works or not.
+Other phones should work but are **untested**. Phone makers change how Android handles windows, so some may behave differently. Please [send a phone report](https://github.com/selormtettehabotsi/miniDroid-by-SKETech/issues/new?template=phone-report.yml), whether it works or not.
 
 Known limits:
 
