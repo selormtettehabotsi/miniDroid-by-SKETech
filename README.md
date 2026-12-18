@@ -1,3 +1,5 @@
+![miniDroid. Small phone. Big desktop. Use your Android phone as a desktop on your PC.](docs/banner.png)
+
 # miniDroid
 
 Use an Android phone as a desktop on your Windows PC. Apps open in floating windows, with a dock, an app menu, and your PC's mouse and keyboard. No root needed.
