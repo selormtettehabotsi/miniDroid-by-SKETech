@@ -118,6 +118,14 @@ function Save-PhoneState {
     $state | ConvertTo-Json | Out-File $file -Encoding ascii
 }
 
+# The phone's own launcher, for when no default was saved.
+function Find-Launcher {
+    foreach ($line in (Invoke-Phone 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME') -split '\r?\n') {
+        $name = $line.Trim()
+        if ($name -match '^[\w.]+/[\w.$]+$' -and $name -notlike "$app/*" -and $name -notlike 'com.android.settings/*') { return $name }
+    }
+}
+
 function Restore-Phone {
     $file = Get-StateFile
     $state = if (Test-Path $file) { Get-Content $file -Raw | ConvertFrom-Json }
@@ -131,7 +139,8 @@ function Restore-Phone {
 
     if ($state.ime -match '/') { [void](Invoke-Phone "ime set '$($state.ime)'") }
     [void](Invoke-Phone "ime disable $deskIme")
-    if ($state.home) { [void](Invoke-Phone "cmd package set-home-activity '$($state.home)'") }
+    $launcher = if ($state.home) { $state.home } else { Find-Launcher }
+    if ($launcher) { [void](Invoke-Phone "cmd package set-home-activity '$launcher'") }
     $size = if ($state.size) { $state.size } else { 'reset' }
     $density = if ($state.density) { $state.density } else { 'reset' }
     [void](Invoke-Phone "am force-stop $app; wm size $size; wm density $density; input keyevent KEYCODE_HOME")
@@ -191,10 +200,10 @@ function Start-Desktop {
     if ($sdk -lt 26) { Stop-WithMessage 'miniDroid needs Android 8.0 or newer.' }
     Enable-FloatingWindows
     Show-Progress 'Starting the desktop...'
-    Install-App
     $desk = Get-DesktopSize
-    Save-PhoneState
+    Save-PhoneState   # before installing: a second home app makes Android forget the default one
     try {
+        Install-App
         # A badly wrong phone clock breaks secure websites, so copy this PC's time.
         $now = [DateTimeOffset]::UtcNow
         $phoneTime = 0L
