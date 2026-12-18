@@ -1,0 +1,34 @@
+name: Phone report
+description: Tell us whether miniDroid works on your phone
+title: "Phone report: "
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Phone model
+      placeholder: Samsung Galaxy A12
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      description: See Settings > About phone.
+      placeholder: Android 13, One UI 5.1
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Does it work?
+      options:
+        - Everything works
+        - Some things work
+        - It doesn't start
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Include any message you saw. Hide anything private before adding screenshots.
