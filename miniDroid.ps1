@@ -23,7 +23,7 @@ param(
 $scrcpyVersion = '5.1'
 $scrcpySha256  = 'c605b06a5875f54dcceecc499dcee0eca0e3102ecfacf738660c12dbcbdc78d4'
 $app           = 'com.minidroid.desk'
-$appVersion    = 3          # keep equal to versionCode in app/AndroidManifest.xml
+$appVersion    = 4          # keep equal to versionCode in app/AndroidManifest.xml
 $deskHome      = "$app/.DeskActivity"
 $deskIme       = "$app/.LaptopKeyboard"
 $apk           = "$PSScriptRoot\app\miniDroid.apk"
