@@ -223,7 +223,7 @@ function New-DesktopShortcut {
     $link.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     $link.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSScriptRoot\miniDroid.ps1`""
     $link.WorkingDirectory = $PSScriptRoot
-    $link.IconLocation = "$scrcpyDir\scrcpy.exe,0"
+    $link.IconLocation = "$PSScriptRoot\miniDroid.ico"
     $link.Save()
     Write-Host "Created $path"
 }
