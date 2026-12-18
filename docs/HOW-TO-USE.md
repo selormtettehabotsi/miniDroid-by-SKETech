@@ -1,4 +1,4 @@
-# How to use miniDroid
+# How to use miniDroid by SKETech
 
 You need a Windows 10 or 11 PC, an Android phone (8.0 or newer), and a USB cable that can transfer data.
 
@@ -12,7 +12,7 @@ You need a Windows 10 or 11 PC, an Android phone (8.0 or newer), and a USB cable
 
 ## Part 2: Get miniDroid on the PC (once)
 
-1. Open the [latest release](https://github.com/selormtettehabotsi/miniDroid/releases/latest).
+1. Open the [latest release](https://github.com/selormtettehabotsi/miniDroid-by-SKETech/releases/latest).
 2. Under **Assets**, download the `miniDroid` zip file.
 3. Right-click the zip and choose **Extract All**. Don't run it from inside the zip.
 
@@ -59,7 +59,7 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 | It is slow | Close some windows. Phones with little memory manage two or three light apps |
 | Websites won't open | Check the phone's Wi-Fi. Some networks need you to sign in through the browser first |
 
-Still stuck? [Open an issue](https://github.com/selormtettehabotsi/miniDroid/issues) with your phone's model, its Android version and what happened.
+Still stuck? [Open an issue](https://github.com/selormtettehabotsi/miniDroid-by-SKETech/issues) with your phone's model, its Android version and what happened.
 
 ## Remove miniDroid
 
