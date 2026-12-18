@@ -1,8 +1,8 @@
 ![miniDroid. Small phone. Big desktop. Use your Android phone as a desktop on your PC.](docs/banner.png)
 
-# miniDroid
+# miniDroid by SKETech
 
-Use an Android phone as a desktop on your Windows PC. Apps open in floating windows, with a dock, an app menu, and your PC's mouse and keyboard. No root needed.
+Use an Android phone as a desktop on your Windows PC. It's a free, open-source alternative to Samsung DeX for phones that don't have a desktop mode, including old ones. Apps open in floating windows, with a dock, an app menu, and your PC's mouse and keyboard. No root needed.
 
 ![Clock and Files open in floating windows](docs/screenshot.png)
 
