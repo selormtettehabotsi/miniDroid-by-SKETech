@@ -16,12 +16,14 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - The same with a test PlayStation 4 controller, except its right stick, which wasn't tried
 - MONECT over Wi-Fi (Samsung), in its gamepad layout: all 18 controls in **Controller test**, and moving around in a real game
 - The desktop's **Controller test**: all 18 controls, leaving and coming back, its game, and leaving with the controller
+- The sharper desktop (Samsung, 540x960 screen): 1360x768 instead of 1080x600, also with Settings and upright-only apps full screen, and everything put back afterwards. Scrolling Settings, 9 in 10 frames took 25 ms or less (16 ms at 1080x600), which still fits the 30 frames a second sent to the PC. Settings opened in 3.7 s instead of 2.9 s (measured once).
 - Updating the 1.3 app to 1.4, signed with the 1.3 key
 - Sound on Android 11 only works if the phone is unlocked when the desktop starts. miniDroid now asks.
 
 ## Tested on an Android 15 emulator
 
 - A session, the left dock, and the dock's icons with the phone in French
+- The sharper desktop with a 720x1280 screen: 1920x1080, a pretend cable pull, an upright desktop (720x1200), and the smaller size used if a phone won't turn its screen
 - A pretend cable pull (the phone was told the cable was out): screen size, icon size and home screen came back
 - The phone vanishing during a session and coming back: the PC restored its 3-button navigation by itself
 - The "built for an older version of Android" warning no longer covers the desktop, during or after a session
@@ -34,6 +36,7 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 3. **A real phone with Android 12 or newer.** On the emulator, parts of the screen were sometimes drawn black, in Android's own Settings too, so that looks like the emulator. The dock's buttons weren't clicked there.
 4. **Real controllers**: one by cable and one by Bluetooth. Use **Controller test** on the desktop. Also a phone with a Linux kernel of 3.15 or newer, which uses scrcpy's own controller support instead of `app\oldphones`.
 5. **Replacing an app signed with a different key** should offer to remove the old one.
+6. **The sharper desktop on Android 8 to 10 and on a real 720p phone**, and a real cable pull with it. The sizes it chooses were checked by calculation for 3,960 combinations of phone, memory and PC screen.
 
 ## Known gaps
 
