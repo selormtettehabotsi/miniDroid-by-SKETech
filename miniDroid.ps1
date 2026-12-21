@@ -320,6 +320,44 @@ function Install-App {
     if ($result -notmatch 'Success') { Stop-WithMessage "Could not install the miniDroid app on the phone.`n`n$($result.Trim())" }
 }
 
+# Any controller Windows knows (cable, Bluetooth, or a Wi-Fi app such as MONECT) appears on the phone as a real
+# one, also when it is connected during the session. False if the phone can't have controllers added to it.
+function Enable-Controllers {
+    $env:SCRCPY_SERVER_PATH = $null
+    if ((Invoke-Phone 'test -w /dev/uhid && echo yes') -ne 'yes') { return $false }
+    if ((Invoke-Phone 'uname -r') -notmatch '^(\d+)\.(\d+)') { return $false }
+    if ([version]"$($Matches[1]).$($Matches[2])" -ge [version]'3.15') { return $true }
+
+    # On older Linux kernels scrcpy's way of adding a controller fails and ends the session. For those phones,
+    # make a copy of scrcpy's phone part with app\oldphones in front: Android uses the first class of a name.
+    $ours = "$PSScriptRoot\app\oldphones.dex"
+    $server = "$scrcpyDir\scrcpy-server-oldphones"
+    if (-not (Test-Path $ours)) { return $false }
+    try {
+        if (-not (Test-Path $server) -or (Get-Item $server).LastWriteTime -lt (Get-Item $ours).LastWriteTime) {
+            Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+            $temp = "$server.tmp"
+            Copy-Item "$scrcpyDir\scrcpy-server" $temp -Force -ErrorAction Stop
+            $zip = [IO.Compression.ZipFile]::Open($temp, 'Update')
+            try {
+                $old = $zip.GetEntry('classes.dex')
+                $bytes = New-Object IO.MemoryStream
+                $from = $old.Open(); $from.CopyTo($bytes); $from.Close()
+                $old.Delete()
+                foreach ($part in @{ Name = 'classes.dex'; Data = [IO.File]::ReadAllBytes($ours) }, @{ Name = 'classes2.dex'; Data = $bytes.ToArray() }) {
+                    $to = $zip.CreateEntry($part.Name).Open(); $to.Write($part.Data, 0, $part.Data.Length); $to.Close()
+                }
+            }
+            finally { $zip.Dispose() }
+            Move-Item $temp $server -Force -ErrorAction Stop
+            (Get-Item $server).LastWriteTime = Get-Date
+        }
+        $env:SCRCPY_SERVER_PATH = $server
+        $true
+    }
+    catch { $false }   # the desktop still works without controllers
+}
+
 function Start-Desktop {
     $sdk = [int](Invoke-Phone 'getprop ro.build.version.sdk')
     if ($sdk -lt 26) { Stop-WithMessage 'miniDroid needs Android 8.0 or newer.' }
@@ -360,6 +398,7 @@ function Start-Desktop {
         $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', "--video-bit-rate=$bitRate")
         if ($sdk -lt 30 -or $slow) { $opts += '--no-audio' }   # sound forwarding needs Android 11 and some spare power
         if (-not $Windowed) { $opts += '--fullscreen' }
+        if (Enable-Controllers) { $opts += '--gamepad=uhid' }
         Hide-Progress
         # Android 11 lets scrcpy capture sound only while the phone is unlocked, so ask once if it is locked.
         $locked = 'dumpsys window | grep -cE "isKeyguardShowing=true|mShowingLockscreen=true|isStatusBarKeyguard=true"'
