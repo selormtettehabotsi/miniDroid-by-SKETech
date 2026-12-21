@@ -1,10 +1,12 @@
 package com.minidroid.desk;
 
+import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.os.BatteryManager;
 import android.os.Process;
 import android.provider.Settings;
@@ -42,8 +44,13 @@ final class Fallback {
         // Stop being a home screen, so the phone's own launcher takes over. The next session turns it back on.
         c.getPackageManager().setComponentEnabledSetting(new ComponentName(c.getPackageName(), HOME),
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
-        c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // A launcher that was running keeps the desktop's sideways layout, so start it afresh.
+        ResolveInfo launcher = c.getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        if (launcher != null)
+            c.getSystemService(ActivityManager.class).killBackgroundProcesses(launcher.activityInfo.packageName);
+        c.startActivity(home);
     }
 
     // The same calls as "wm size reset" and "wm density reset". Android allows them only because the app targets

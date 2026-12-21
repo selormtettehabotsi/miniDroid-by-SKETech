@@ -202,7 +202,10 @@ function Restore-Phone {
     if ($to.Ime) { [void](Invoke-Phone "ime set '$($to.Ime)'") }
     [void](Invoke-Phone "ime disable $deskIme")
     if ($to.Launcher) { [void](Invoke-Phone "cmd package set-home-activity '$($to.Launcher)'") }
-    [void](Invoke-Phone "am force-stop $app; pm revoke $app $secureSettings; wm size $($to.Size); wm density $($to.Density); input keyevent KEYCODE_HOME")
+    [void](Invoke-Phone "wm size $($to.Size); wm density $($to.Density); am force-stop $app; pm revoke $app $secureSettings")
+    # A launcher that was running keeps the desktop's sideways layout (icons down one side), so start it afresh.
+    $restart = if ($to.Launcher) { "am force-stop $(($to.Launcher -split '/')[0]); " }
+    [void](Invoke-Phone "${restart}input keyevent KEYCODE_HOME")
 
     # Keep the saved state if the phone was unplugged, so Restore can finish the job later.
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
