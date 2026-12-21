@@ -275,7 +275,17 @@ function Start-Desktop {
         if ($sdk -lt 30 -or $slow) { $opts += '--no-audio' }   # sound forwarding needs Android 11 and some spare power
         if (-not $Windowed) { $opts += '--fullscreen' }
         Hide-Progress
+        # Android 11 lets scrcpy capture sound only while the phone is unlocked, so ask once if it is locked.
+        $locked = 'dumpsys window | grep -cE "isKeyguardShowing=true|mShowingLockscreen=true|isStatusBarKeyguard=true"'
+        if ($sdk -eq 30 -and $opts -notcontains '--no-audio' -and [int](Invoke-Phone $locked) -gt 0) {
+            [void][Windows.Forms.MessageBox]::Show("Unlock the phone so its sound can play on this PC, then click OK.", 'miniDroid')
+        }
         & "$scrcpyDir\scrcpy.exe" $opts
+        # scrcpy ends the whole session when sound capture fails, which happens on some phones.
+        # If the phone is still connected, carry on without sound.
+        if ($LASTEXITCODE -eq 1 -and $opts -notcontains '--no-audio' -and (& $adb -s $phone get-state 2>$null) -eq 'device') {
+            & "$scrcpyDir\scrcpy.exe" ($opts + '--no-audio')
+        }
     }
     finally { Hide-Progress; Restore-Phone }
 }

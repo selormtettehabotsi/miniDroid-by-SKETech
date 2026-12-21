@@ -62,7 +62,7 @@ Known limits:
 
 - The dock disappears while the Settings app is open. Android does this for security.
 - Android limits the desktop to twice the phone's screen width, so low-resolution phones look a little soft.
-- Sound plays on the PC on Android 11 and newer. On low-memory phones it stays on the phone.
+- Sound plays on the PC on Android 11 and newer. On Android 11 the phone must be unlocked when the desktop starts; miniDroid reminds you. On low-memory phones sound stays on the phone.
 - Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
 - The PC side runs only on Windows for now. Help with macOS and Linux is welcome.
 
