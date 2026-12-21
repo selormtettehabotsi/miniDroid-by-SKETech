@@ -1,0 +1,65 @@
+package com.minidroid.desk;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.os.BatteryManager;
+import android.util.Log;
+import android.view.Display;
+
+/**
+ * What the phone does by itself when the cable comes out during a session. The PC can't restore the
+ * phone then, and a script it started on the phone is stopped along with the phone's debugging service.
+ */
+final class Fallback {
+    static final String USB_STATE = "android.hardware.usb.action.USB_STATE";
+    static final String HOME = "com.minidroid.desk.Home";   // the desktop's home-screen role, an activity-alias
+    private static final int USER_CURRENT = -2;   // UserHandle.USER_CURRENT, as "wm density reset" uses
+
+    /** Whether the phone has a USB data connection to a computer. */
+    static boolean pluggedIntoPc(Context c) {
+        Intent usb = c.registerReceiver(null, new IntentFilter(USB_STATE));
+        if (usb != null) return usb.getBooleanExtra("connected", false);
+        Intent battery = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return battery != null && battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == BatteryManager.BATTERY_PLUGGED_USB;
+    }
+
+    /**
+     * Gives the phone back its own screen size, density and home screen. The keyboard hands itself back
+     * (see LaptopKeyboard). Floating windows stay open; the person can close them.
+     */
+    static void restore(Context c) {
+        resetDisplay();
+        // Stop being a home screen, so the phone's own launcher takes over. The next session turns it back on.
+        c.getPackageManager().setComponentEnabledSetting(new ComponentName(c.getPackageName(), HOME),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    // The same calls as "wm size reset" and "wm density reset". Android allows them only because the app targets
+    // Android 8.1 (see AndroidManifest.xml). They also need WRITE_SECURE_SETTINGS, which
+    // miniDroid.ps1 grants for the length of a session; without it they fail and the PC restores later.
+    private static void resetDisplay() {
+        try {
+            Class<?> iwm = Class.forName("android.view.IWindowManager");
+            Object wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null);
+            iwm.getMethod("clearForcedDisplaySize", int.class).invoke(wm, Display.DEFAULT_DISPLAY);
+            iwm.getMethod("clearForcedDisplayDensityForUser", int.class, int.class).invoke(wm, Display.DEFAULT_DISPLAY, USER_CURRENT);
+        } catch (Exception e) {
+            Log.w("miniDroid", "Could not reset the screen size", e);
+        }
+    }
+
+    /** Undoes the home-screen part of restore(); called when a session starts. */
+    static void becomeHome(Context c) {
+        PackageManager pm = c.getPackageManager();
+        ComponentName home = new ComponentName(c.getPackageName(), HOME);
+        if (pm.getComponentEnabledSetting(home) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+            pm.setComponentEnabledSetting(home, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+    }
+
+    private Fallback() {}
+}

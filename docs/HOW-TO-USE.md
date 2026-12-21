@@ -54,7 +54,7 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 |---|---|
 | "No phone found" | Try another cable or USB port, and check that USB debugging is on |
 | "The phone hasn't allowed this PC yet" | Unlock the phone, accept the prompt, and start again |
-| The phone still looks like a desktop after stopping | Plug it in and double-click **Restore phone.cmd** |
+| The phone still looks like a desktop after stopping | If the cable came out, wait a few seconds. If it still looks wrong, plug it in and double-click **Restore phone.cmd** |
 | The dock has disappeared | This is normal while Settings is open. Click the circle at the bottom |
 | It is slow | Close some windows. Phones with little memory manage two or three light apps |
 | Websites won't open | Check the phone's Wi-Fi. Some networks need you to sign in through the browser first |

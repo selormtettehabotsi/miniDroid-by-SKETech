@@ -27,7 +27,7 @@ The first run downloads [scrcpy](https://github.com/Genymobile/scrcpy), installs
 
 Press **Alt + F4** to stop. The phone's own screen size, home screen and keyboard come back, and any floating windows close.
 
-If the cable came out and the phone looks wrong, plug it back in and double-click **Restore phone.cmd**.
+If the cable comes out during a session, the phone gets its own screen size, home screen and keyboard back after a few seconds. Floating windows stay open until you close them. To put back anything else, plug the phone back in and double-click **Restore phone.cmd**.
 
 ## Options
 
@@ -79,7 +79,7 @@ Android can show apps on a separate virtual display, but it turns that off on lo
 
 ### What it changes on the phone
 
-During a session: screen size and density, home screen, and keyboard. These are restored when you stop. If the phone's clock is more than an hour wrong, it is set to match the PC.
+During a session: screen size and density, home screen, and keyboard. These are restored when you stop. During a session the app also has permission to change secure settings (`WRITE_SECURE_SETTINGS`). It uses it only to reset the screen size if the cable comes out, and loses it when you stop. If the miniDroid keyboard is ever left on while the phone isn't plugged into a PC, it switches back to the phone's own keyboard. If the phone's clock is more than an hour wrong, it is set to match the PC.
 
 Until you run `-Uninstall`: the miniDroid app, its permission to draw over other apps, and two developer settings (`enable_freeform_support` and `force_resizable_activities`). `-Uninstall` turns off only the ones miniDroid turned on.
 

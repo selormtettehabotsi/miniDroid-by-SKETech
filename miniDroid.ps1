@@ -24,11 +24,13 @@ $scrcpyVersion = '5.1'
 $scrcpySha256  = 'c605b06a5875f54dcceecc499dcee0eca0e3102ecfacf738660c12dbcbdc78d4'
 $app           = 'com.minidroid.desk'
 $appVersion    = 4          # keep equal to versionCode in app/AndroidManifest.xml (package.ps1 checks)
-$deskHome      = "$app/.DeskActivity"
+$deskHome      = "$app/.Home"          # the desktop as a home screen (an alias of .DeskActivity)
+$deskActivity  = "$app/.DeskActivity"
 $deskIme       = "$app/.LaptopKeyboard"
 $apk           = "$PSScriptRoot\app\miniDroid.apk"
 $scrcpyDir     = "$PSScriptRoot\scrcpy\scrcpy-win64-v$scrcpyVersion"
 $freeformKeys  = 'enable_freeform_support', 'force_resizable_activities'
+$secureSettings = 'android.permission.WRITE_SECURE_SETTINGS'
 
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -154,7 +156,7 @@ function Restore-Phone {
     if ($to.Ime) { [void](Invoke-Phone "ime set '$($to.Ime)'") }
     [void](Invoke-Phone "ime disable $deskIme")
     if ($to.Launcher) { [void](Invoke-Phone "cmd package set-home-activity '$($to.Launcher)'") }
-    [void](Invoke-Phone "am force-stop $app; wm size $($to.Size); wm density $($to.Density); input keyevent KEYCODE_HOME")
+    [void](Invoke-Phone "am force-stop $app; pm revoke $app $secureSettings; wm size $($to.Size); wm density $($to.Density); input keyevent KEYCODE_HOME")
 
     # Keep the saved state if the phone was unplugged, so Restore can finish the job later.
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
@@ -262,11 +264,16 @@ function Start-Desktop {
         if ([long]::TryParse((Invoke-Phone 'date +%s'), [ref]$phoneTime) -and [math]::Abs($now.ToUnixTimeSeconds() - $phoneTime) -gt 3600) {
             [void](Invoke-Phone "cmd alarm set-time $($now.ToUnixTimeMilliseconds())")
         }
+        # If the cable comes out, the app resets the screen size itself, which needs this permission until the session ends.
+        [void](Invoke-Phone "pm grant $app $secureSettings")
         [void](Invoke-Phone "appops set $app SYSTEM_ALERT_WINDOW allow; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; wm size $($desk.Size); wm density $($desk.Density)")
         if ((Invoke-Phone 'wm size') -notmatch "Override size: $($desk.Size)") {
             Stop-WithMessage "The phone refused the desktop screen size.`n`nOn Xiaomi, Redmi and POCO phones, turn on 'USB debugging (Security settings)' in Developer options."
         }
-        [void](Invoke-Phone "cmd package set-home-activity $deskHome; am start -n $deskHome; ime enable $deskIme; ime set $deskIme")
+        # Starting the desktop switches its home-screen role back on, if a cable pulled last time switched it off.
+        # (Waiting with "am start -W" can hang, so the loop waits up to 5 seconds for the role instead.)
+        $homes = 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
+        [void](Invoke-Phone "am start -n $deskActivity; for i in 1 2 3 4 5 6 7 8 9 10; do $homes | grep -q '$deskHome' && break; sleep 0.5; done; cmd package set-home-activity $deskHome; ime enable $deskIme; ime set $deskIme")
 
         $slow = (Invoke-Phone 'getprop ro.config.low_ram') -eq 'true'
         # Too low a bit rate smears icon edges and small text; low-memory phones keep the lighter stream.

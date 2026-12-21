@@ -56,6 +56,7 @@ public class DeskActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Fallback.becomeHome(this);   // miniDroid.ps1 starts this activity before making it the home screen
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);

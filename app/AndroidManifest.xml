@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.minidroid.desk" android:versionCode="4" android:versionName="1.3">
-    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="30" />
+    <!-- Targets Android 8.1 on purpose: if the cable comes out during a session, the app resets the screen
+         size itself (see Fallback.java), and Android allows those calls only for apps targeting 8.1 or lower. -->
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="27" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Granted by miniDroid.ps1 only during a session, to reset the screen size if the cable comes out -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -27,13 +31,16 @@
         <activity android:name=".DeskActivity" android:exported="true"
             android:launchMode="singleTask" android:stateNotNeeded="true"
             android:windowSoftInputMode="stateHidden|adjustPan"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode" />
+        <!-- The desktop's home-screen role, kept separate so the app can switch it off by itself if the cable
+             comes out, and back on when a session starts (the PC isn't allowed to switch app parts on). -->
+        <activity-alias android:name=".Home" android:targetActivity=".DeskActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
+        </activity-alias>
         <service android:name=".DockService" android:exported="false" />
         <service android:name=".LaptopKeyboard" android:label="miniDroid laptop keyboard" android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">

@@ -4,7 +4,10 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
@@ -12,7 +15,9 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.provider.Telephony;
@@ -39,11 +44,26 @@ public class DockService extends Service {
     private View dock;
     private final Runnable appsChanged = () -> { if (dock != null) { hide(); show(); } };
 
+    // If the cable stays out for a few seconds, the PC can't put the phone back, so the phone does.
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable unplugged = () -> {
+        if (Fallback.pluggedIntoPc(this)) return;
+        Fallback.restore(this);
+        stopSelf();
+    };
+    private final BroadcastReceiver usb = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            handler.removeCallbacks(unplugged);
+            if (!i.getBooleanExtra("connected", false)) handler.postDelayed(unplugged, 5000);
+        }
+    };
+
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public void onCreate() {
         super.onCreate();
         Apps.addChangeListener(appsChanged);
+        registerReceiver(usb, new IntentFilter(Fallback.USB_STATE));   // sticky: also reports the state now
     }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
@@ -63,6 +83,8 @@ public class DockService extends Service {
     }
 
     @Override public void onDestroy() {
+        handler.removeCallbacks(unplugged);
+        unregisterReceiver(usb);
         Apps.removeChangeListener(appsChanged);
         hide();
         super.onDestroy();
