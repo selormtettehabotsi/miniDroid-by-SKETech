@@ -29,6 +29,14 @@ Press **Alt + F4** to stop. The phone's own screen size, home screen and keyboar
 
 If the cable comes out during a session, the phone gets its own screen size, home screen and keyboard back after a few seconds. Floating windows stay open until you close them. Plug the phone back in within two hours and the PC puts back the rest by itself. After that, or if you restarted the PC, double-click **Restore phone.cmd**.
 
+## Controllers
+
+Connect a controller to the PC by cable, by Bluetooth, or over Wi-Fi with an app such as MONECT, and the phone sees it as a real controller. You can connect it before or during a session, and use several at once. On the desktop, the D-pad or left stick chooses an app, **A** opens it and **B** clears the search.
+
+- The controller has to work as a gamepad in Windows. In MONECT, use its gamepad layout.
+- A game has to support controllers. Games made only for touch don't react to one.
+- The phone doesn't make the controller vibrate.
+
 ## Options
 
 Run these in PowerShell from the miniDroid folder:
@@ -75,6 +83,7 @@ Android can show apps on a separate virtual display, but it turns that off on lo
 |---|---|
 | `miniDroid.ps1` | Sets up the phone, runs scrcpy, restores the phone |
 | `app/` | The phone app: desktop, dock, and a keyboard with no on-screen keys |
+| `app/oldphones/` | Adds controllers on phones with a Linux kernel older than 3.15 |
 | `app/build.ps1` | Builds the app with the Android SDK (no Gradle) |
 | `package.ps1` | Makes the release zip |
 
