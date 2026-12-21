@@ -226,6 +226,14 @@ function Install-App {
     if ((Invoke-Phone "dumpsys package $app") -match 'versionCode=(\d+)' -and [int]$Matches[1] -eq $appVersion) { return }
     if (-not (Test-Path $apk)) { Stop-WithMessage "app\miniDroid.apk is missing.`n`nDownload a release, or build it with app\build.ps1." }
     $result = & $adb -s $phone install -r $apk 2>&1 | Out-String
+    # An app signed with a different key (someone's own build) can't be updated, only replaced.
+    if ($result -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match') {
+        Hide-Progress
+        if (-not (Confirm-Choice "The miniDroid app on the phone comes from a different build, so it can't be updated.`n`nRemove it and install this one?")) { exit 0 }
+        Show-Progress 'Installing the miniDroid app...'
+        & $adb -s $phone uninstall $app | Out-Null
+        $result = & $adb -s $phone install $apk 2>&1 | Out-String
+    }
     if ($result -notmatch 'Success') { Stop-WithMessage "Could not install the miniDroid app on the phone.`n`n$($result.Trim())" }
 }
 
