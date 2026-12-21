@@ -43,6 +43,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
+        <!-- Opened from the desktop. Its own affinity keeps it apart from the desktop in recent apps. -->
+        <activity android:name=".ControllerTest" android:exported="false" android:label="Controller test"
+            android:launchMode="singleTask" android:taskAffinity="com.minidroid.controllertest" android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode" />
         <service android:name=".DockService" android:exported="false" />
         <service android:name=".LaptopKeyboard" android:label="miniDroid laptop keyboard" android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">

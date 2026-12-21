@@ -24,16 +24,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-/** Lists installed apps and opens them in floating windows. */
+/** Lists installed apps and the controller test, and opens them. Apps open in floating windows. */
 final class Apps {
     static final class App {
         String label;
         ComponentName name;
         Drawable icon;
         boolean portrait;   // the app only works upright, as on a phone
+        boolean fullScreen;
     }
 
-    private static final int WINDOWING_MODE_FREEFORM = 5;
+    private static final int WINDOWING_MODE_FULLSCREEN = 1, WINDOWING_MODE_FREEFORM = 5;
     private static int cascade = 0;
 
     // The desktop and the dock share one list, read off the main thread: loading every app's
@@ -109,6 +110,12 @@ final class Apps {
             a.portrait = isPortrait(r.activityInfo.screenOrientation);
             out.add(a);
         }
+        App test = new App();   // part of miniDroid, so it is only on the desktop and not in the phone's own app list
+        test.label = "Controller test";
+        test.name = new ComponentName(c, ControllerTest.class);
+        test.icon = c.getDrawable(R.drawable.controller);
+        test.fullScreen = true;
+        out.add(test);
         Collections.sort(out, (x, y) -> x.label.compareToIgnoreCase(y.label));
         return out;
     }
@@ -134,9 +141,10 @@ final class Apps {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 .setComponent(a.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-        Bundle b = ActivityOptions.makeBasic()
-                .setLaunchBounds(new Rect(left, top, left + w, top + h)).toBundle();
-        b.putInt("android.activity.windowingMode", WINDOWING_MODE_FREEFORM);
+        ActivityOptions o = ActivityOptions.makeBasic();
+        if (!a.fullScreen) o.setLaunchBounds(new Rect(left, top, left + w, top + h));
+        Bundle b = o.toBundle();
+        b.putInt("android.activity.windowingMode", a.fullScreen ? WINDOWING_MODE_FULLSCREEN : WINDOWING_MODE_FREEFORM);
         try {
             c.startActivity(i, b);
         } catch (Exception e) {
