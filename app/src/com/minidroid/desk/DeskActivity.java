@@ -10,6 +10,8 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -26,6 +28,7 @@ public class DeskActivity extends Activity {
     private List<Apps.App> all = new ArrayList<>();
     private final List<Apps.App> shown = new ArrayList<>();
     private EditText search;
+    private GridView grid;
     private final Runnable appsChanged = this::reload;
     private final BaseAdapter adapter = new BaseAdapter() {
         @Override public int getCount() { return shown.size(); }
@@ -82,12 +85,16 @@ public class DeskActivity extends Activity {
         sp.setMargins(0, dp(14), 0, dp(10));
         root.addView(search, sp);
 
-        GridView grid = new GridView(this);
+        grid = new GridView(this);
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setColumnWidth(dp(112));
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setClipToPadding(false);
         grid.setPadding(dp(32), 0, dp(32), dp(24));
+        GradientDrawable chosen = new GradientDrawable();   // marks the app the controller or arrow keys are on
+        chosen.setColor(0x40FFFFFF);
+        chosen.setCornerRadius(dp(10));
+        grid.setSelector(chosen);
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((p, v, pos, id) -> launch(shown.get(pos)));
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -141,6 +148,27 @@ public class DeskActivity extends Activity {
 
     private void reload() {
         Apps.get(this, apps -> { all = apps; filter(); });
+    }
+
+    // With a controller: the D-pad or left stick chooses an app, A opens it and B clears the search. The other
+    // buttons do nothing here; left alone, Android would type with them (Y is a space).
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int key = e.getKeyCode();
+        boolean up = e.getAction() == KeyEvent.ACTION_UP;
+        if (KeyEvent.isGamepadButton(key)) {
+            int at = grid.hasFocus() ? grid.getSelectedItemPosition() : -1;
+            if (up && key == KeyEvent.KEYCODE_BUTTON_A && at >= 0 && at < shown.size()) launch(shown.get(at));
+            if (up && key == KeyEvent.KEYCODE_BUTTON_B) onBackPressed();
+            return true;
+        }
+        boolean arrow = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_UP;
+        boolean toApps = key == KeyEvent.KEYCODE_DPAD_DOWN || (arrow && e.isFromSource(InputDevice.SOURCE_JOYSTICK));
+        if (toApps && !up && (search.hasFocus() || grid.getSelectedItemPosition() < 0)) {
+            grid.requestFocusFromTouch();
+            grid.setSelection(0);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     @Override public void onBackPressed() { search.setText(""); }
