@@ -152,11 +152,17 @@ function Restore-Phone {
 # Matches the PC screen's shape, within what Android allows (twice the phone's own
 # width) and without asking a phone to draw far more pixels than its screen has.
 function Get-DesktopSize {
-    if ($Size) { $w, $h = $Size -split 'x' | ForEach-Object { [int]$_ } }
+    if ((Invoke-Phone 'wm size') -notmatch 'Physical size: (\d+)x(\d+)') { Stop-WithMessage 'Could not read the phone''s screen size.' }
+    $pw = [int]$Matches[1]; $ph = [int]$Matches[2]
+    if ($Size) {
+        $w, $h = $Size -split 'x' | ForEach-Object { [int]$_ }
+        # Android quietly shrinks anything outside these limits, which would look like a refusal later.
+        if ($w -lt 200 -or $h -lt 200 -or $w -gt 2 * $pw -or $h -gt 2 * $ph) {
+            Stop-WithMessage "This phone can't use the size $Size.`n`nChoose a size from 200x200 up to $(2 * $pw)x$(2 * $ph)."
+        }
+    }
     else {
         $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-        if ((Invoke-Phone 'wm size') -notmatch 'Physical size: (\d+)x(\d+)') { Stop-WithMessage 'Could not read the phone''s screen size.' }
-        $pw = [int]$Matches[1]; $ph = [int]$Matches[2]
         $scale = (1, (2 * $pw / $screen.Width), (2 * $ph / $screen.Height), (1920 / $screen.Width),
                   [math]::Sqrt(1.3 * $pw * $ph / ($screen.Width * $screen.Height)) | Measure-Object -Minimum).Minimum
         $w = [int][math]::Floor($screen.Width * $scale / 2) * 2
