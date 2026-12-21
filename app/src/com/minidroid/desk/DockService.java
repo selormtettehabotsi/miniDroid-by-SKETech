@@ -5,12 +5,17 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.IBinder;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.provider.Telephony;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -23,8 +28,12 @@ import java.util.List;
 
 /** A dock that stays above the app windows. */
 public class DockService extends Service {
-    // Label fragments of the apps to pin, in order; ones that are not installed are skipped.
-    private static final String[] PINNED = {"files", "browser", "chrome", "gallery", "camera", "messag", "settings"};
+    // File managers that don't say they are one, so they are recognised by name instead.
+    private static final String[] FILE_MANAGERS = {
+        "com.google.android.documentsui", "com.android.documentsui", "com.google.android.apps.nbu.files",
+        "com.sec.android.app.myfiles", "com.mi.android.globalFileexplorer", "com.android.fileexplorer",
+        "com.coloros.filemanager", "com.oneplus.filemanager", "com.huawei.hidisk",
+    };
 
     private WindowManager wm;
     private View dock;
@@ -119,13 +128,58 @@ public class DockService extends Service {
         }
     }
 
+    /**
+     * The apps to pin, in order: files, browser, gallery, camera, messages, settings. They are found
+     * by what they do rather than by name, so this works in any language. Missing ones are skipped.
+     */
     private List<Apps.App> pinned(List<Apps.App> all) {
+        int defaults = PackageManager.MATCH_DEFAULT_ONLY;
         List<Apps.App> out = new ArrayList<>();
-        for (String p : PINNED)
-            for (Apps.App a : all)
-                if (a.label.toLowerCase().contains(p) && !out.contains(a)) { out.add(a); break; }
+
+        Apps.App files = find(all, category("android.intent.category.APP_FILES"), 0);
+        for (int i = 0; files == null && i < FILE_MANAGERS.length; i++) files = byPackage(all, FILE_MANAGERS[i]);
+        add(out, files);
+
+        add(out, find(all, new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+                .addCategory(Intent.CATEGORY_BROWSABLE), defaults));
+
+        Apps.App gallery = find(all, category(Intent.CATEGORY_APP_GALLERY), 0);
+        if (gallery == null) gallery = find(all, new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.parse("content://media/external/images/media/1"), "image/*"), defaults);
+        add(out, gallery);
+
+        add(out, find(all, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), defaults));
+
+        Apps.App messages = byPackage(all, Telephony.Sms.getDefaultSmsPackage(this));
+        if (messages == null) messages = find(all, category(Intent.CATEGORY_APP_MESSAGING), 0);
+        add(out, messages);
+
+        add(out, find(all, new Intent(Settings.ACTION_SETTINGS), defaults));
         return out;
     }
+
+    private static Intent category(String c) { return new Intent(Intent.ACTION_MAIN).addCategory(c); }
+
+    /** The app that handles i: the person's chosen default if there is one, otherwise the first that can. */
+    private Apps.App find(List<Apps.App> all, Intent i, int flags) {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> found = new ArrayList<>();
+        ResolveInfo preferred = pm.resolveActivity(i, flags);   // may be the "choose an app" screen
+        if (preferred != null) found.add(preferred);
+        found.addAll(pm.queryIntentActivities(i, flags));
+        for (ResolveInfo r : found) {
+            Apps.App a = byPackage(all, r.activityInfo.packageName);
+            if (a != null) return a;
+        }
+        return null;
+    }
+
+    private static Apps.App byPackage(List<Apps.App> all, String pkg) {
+        if (pkg != null) for (Apps.App a : all) if (a.name.getPackageName().equals(pkg)) return a;
+        return null;
+    }
+
+    private static void add(List<Apps.App> out, Apps.App a) { if (a != null && !out.contains(a)) out.add(a); }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 }
