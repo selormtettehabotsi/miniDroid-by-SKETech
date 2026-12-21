@@ -28,6 +28,7 @@ $deskHome      = "$app/.DeskActivity"
 $deskIme       = "$app/.LaptopKeyboard"
 $apk           = "$PSScriptRoot\app\miniDroid.apk"
 $scrcpyDir     = "$PSScriptRoot\scrcpy\scrcpy-win64-v$scrcpyVersion"
+$freeformKeys  = 'enable_freeform_support', 'force_resizable_activities'
 
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -97,8 +98,8 @@ function Select-Phone {
     $pick.Serial
 }
 
-function Get-StateFile {
-    "$PSScriptRoot\state\$($script:phone -replace '[^\w.-]', '_').json"
+function Get-StateFile($extension = 'json') {
+    "$PSScriptRoot\state\$($script:phone -replace '[^\w.-]', '_').$extension"
 }
 
 # Remembers the phone's own setup. An existing file means the last session never
@@ -191,22 +192,31 @@ function Get-DesktopSize {
 
 # Floating windows are switched on by two developer settings that many Android versions only read at startup.
 function Enable-FloatingWindows {
-    $keys = 'enable_freeform_support', 'force_resizable_activities'
     Hide-Progress
-    $off = @($keys | Where-Object { (Invoke-Phone "settings get global $_") -ne '1' })
+    $off = @($freeformKeys | Where-Object { (Invoke-Phone "settings get global $_") -ne '1' })
+    # Note which of these miniDroid turns on, so -Uninstall leaves alone any the person had on already.
+    # Phones first set up by an older miniDroid have no note, and -Uninstall turns both off for them.
+    $note = Get-StateFile 'freeform.txt'
+    if (-not (Test-Path $note) -and -not (Invoke-Phone "pm path $app")) {
+        New-Item -ItemType Directory -Force (Split-Path $note) | Out-Null
+        New-Item -ItemType File $note | Out-Null
+    }
     if (-not $off) { return }
     if (-not (Confirm-Choice "First-time setup: miniDroid needs to turn on two developer settings for floating windows, then restart the phone once.`n`nSave anything open on the phone. Continue?")) { exit 0 }
     foreach ($k in $off) { [void](Invoke-Phone "settings put global $k 1") }
     if ((Invoke-Phone "settings get global $($off[0])") -ne '1') {
         Stop-WithMessage "The phone refused the change.`n`nOn Xiaomi, Redmi and POCO phones, also turn on 'USB debugging (Security settings)' in Developer options."
     }
+    if (Test-Path $note) { Add-Content $note $off }
     Show-Progress 'Restarting the phone. This can take a few minutes...'
     & $adb -s $phone reboot
     Start-Sleep 15
+    $booted = $false
     for ($i = 0; $i -lt 100; $i++) {
-        if ((& $adb -s $phone shell getprop sys.boot_completed 2>$null) -eq '1') { break }
+        if ((& $adb -s $phone shell getprop sys.boot_completed 2>$null) -eq '1') { $booted = $true; break }
         Start-Sleep 3
     }
+    if (-not $booted) { Stop-WithMessage "The phone hasn't finished restarting.`n`nWhen it has, unlock it and start miniDroid again." }
     Start-Sleep 10
     Hide-Progress
     [void][Windows.Forms.MessageBox]::Show('Unlock the phone, then click OK.', 'miniDroid')
@@ -283,7 +293,10 @@ if ($Uninstall) {
     if (-not (Confirm-Choice 'Remove miniDroid from the phone and put its settings back?')) { exit 0 }
     Restore-Phone
     & $adb -s $phone uninstall $app | Out-Null
-    [void](Invoke-Phone 'settings delete global enable_freeform_support; settings delete global force_resizable_activities')
+    $note = Get-StateFile 'freeform.txt'
+    $turnOff = if (Test-Path $note) { @(Get-Content $note | Where-Object { $_ -in $freeformKeys }) } else { $freeformKeys }
+    if ($turnOff) { [void](Invoke-Phone (@($turnOff | ForEach-Object { "settings delete global $_" }) -join '; ')) }
+    Remove-Item $note -ErrorAction SilentlyContinue
     [void][Windows.Forms.MessageBox]::Show('miniDroid has been removed from the phone. Restart it to finish.', 'miniDroid')
 }
 elseif ($Restore) { Restore-Phone }

@@ -81,7 +81,7 @@ Android can show apps on a separate virtual display, but it turns that off on lo
 
 During a session: screen size and density, home screen, and keyboard. These are restored when you stop. If the phone's clock is more than an hour wrong, it is set to match the PC.
 
-Until you run `-Uninstall`: the miniDroid app, its permission to draw over other apps, and two developer settings (`enable_freeform_support` and `force_resizable_activities`).
+Until you run `-Uninstall`: the miniDroid app, its permission to draw over other apps, and two developer settings (`enable_freeform_support` and `force_resizable_activities`). `-Uninstall` turns off only the ones miniDroid turned on.
 
 The phone app has no internet permission and collects nothing.
 
