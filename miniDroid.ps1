@@ -249,28 +249,60 @@ function Get-ScreenPixels {
     [Windows.Forms.Screen]::PrimaryScreen.Bounds
 }
 
-# Matches the PC screen's shape, within what Android allows (twice the phone's own
-# width) and without asking a phone to draw far more pixels than its screen has.
-function Get-DesktopSize {
+# Chooses the desktop's size: the PC screen's own pixels if the phone can manage them, because a smaller picture
+# is stretched to fill the screen and looks soft. Three things can make it smaller:
+#  - Android draws at most twice the phone's own width and height. A desktop is wide and a phone is tall, so a
+#    low-resolution phone runs out of width first. Such a phone gets a tall screen turned on its side instead
+#    ("Turned"; the app holds it there, see Sideways.java), which has room for the PC's size on almost any phone.
+#  - Phones with little memory, as every open window needs room for its own pixels.
+#  - 1920 pixels across, the most that every phone's video encoder can be expected to handle.
+function Select-DesktopSize([int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, [int]$pcHeight, [int]$memoryMB, [bool]$mayTurn = $true) {
+    $pixels = if ($memoryMB -ge 2700) { 1920 * 1200 } elseif ($memoryMB -ge 1400) { 1600 * 900 } else { 1366 * 768 }
+    $pixels = [math]::Max($pixels, 1.3 * $phoneWidth * $phoneHeight)
+    $most = (1, (1920 / $pcWidth), [math]::Sqrt($pixels / ($pcWidth * $pcHeight)) | Measure-Object -Minimum).Minimum
+    $straight = ($most, (2 * $phoneWidth / $pcWidth), (2 * $phoneHeight / $pcHeight) | Measure-Object -Minimum).Minimum
+    $turned = ($most, (2 * $phoneHeight / $pcWidth), (2 * $phoneWidth / $pcHeight) | Measure-Object -Minimum).Minimum
+    $turn = $mayTurn -and $pcWidth -gt $pcHeight -and $turned -gt $straight
+    $scale = if ($turn) { $turned } else { $straight }
+    # Multiples of 8, because the video encoder needs them: any other size is resized on the phone
+    # and again on the PC, which makes text and icons look soft.
+    [pscustomobject]@{
+        Width = [int][math]::Floor($pcWidth * $scale / 8 + 0.001) * 8; Height = [int][math]::Floor($pcHeight * $scale / 8 + 0.001) * 8; Turned = $turn
+    }
+}
+
+function Get-DesktopSize([bool]$mayTurn = $true) {
     if ((Invoke-Phone 'wm size') -notmatch 'Physical size: (\d+)x(\d+)') { Stop-WithMessage 'Could not read the phone''s screen size.' }
     $pw = [int]$Matches[1]; $ph = [int]$Matches[2]
     if ($Size) {
         $w, $h = $Size -split 'x' | ForEach-Object { [int]$_ }
         # Android quietly shrinks anything outside these limits, which would look like a refusal later.
-        if ($w -lt 200 -or $h -lt 200 -or $w -gt 2 * $pw -or $h -gt 2 * $ph) {
-            Stop-WithMessage "This phone can't use the size $Size.`n`nChoose a size from 200x200 up to $(2 * $pw)x$(2 * $ph)."
+        $straight = $w -le 2 * $pw -and $h -le 2 * $ph
+        $turned = $mayTurn -and $w -ge $h -and $w -le 2 * $ph -and $h -le 2 * $pw
+        if ($w -lt 200 -or $h -lt 200 -or -not ($straight -or $turned)) {
+            $long = 2 * [math]::Max($pw, $ph); $short = 2 * [math]::Min($pw, $ph)
+            Stop-WithMessage "This phone can't use the size $Size.`n`nChoose a size from 200x200 up to ${long}x${short}."
         }
+        $desk = [pscustomobject]@{ Width = $w; Height = $h; Turned = -not $straight }
     }
     else {
         $screen = Get-ScreenPixels
-        $scale = (1, (2 * $pw / $screen.Width), (2 * $ph / $screen.Height), (1920 / $screen.Width),
-                  [math]::Sqrt(1.3 * $pw * $ph / ($screen.Width * $screen.Height)) | Measure-Object -Minimum).Minimum
-        # Multiples of 8, because the video encoder needs them: any other size is resized on the phone
-        # and again on the PC, which makes text and icons look soft.
-        $w = [int][math]::Floor($screen.Width * $scale / 8) * 8
-        $h = [int][math]::Floor($screen.Height * $scale / 8) * 8
+        $memory = if ((Invoke-Phone 'cat /proc/meminfo') -match 'MemTotal:\s+(\d+)') { [int]($Matches[1] / 1024) } else { 0 }
+        $desk = Select-DesktopSize $pw $ph $screen.Width $screen.Height $memory $mayTurn
     }
-    [pscustomobject]@{ Size = "${w}x${h}"; Density = [int][math]::Round([math]::Max(72, $h * 0.23 * $TextScale)) }
+    $desk | Add-Member Size $(if ($desk.Turned) { "$($desk.Height)x$($desk.Width)" } else { "$($desk.Width)x$($desk.Height)" })
+    $desk | Add-Member Density ([int][math]::Round([math]::Max(72, $desk.Height * 0.23 * $TextScale)))
+    $desk
+}
+
+# Whether the phone's screen is now wider than tall, waiting a few seconds for it to turn.
+function Test-Sideways {
+    $size = 'dumpsys window displays | grep -m1 -oE "cur=[0-9]+x[0-9]+"'
+    for ($i = 0; $i -lt 10; $i++) {
+        if ((Invoke-Phone $size) -match 'cur=(\d+)x(\d+)' -and [int]$Matches[1] -gt [int]$Matches[2]) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    $false
 }
 
 # Floating windows are switched on by two developer settings that many Android versions only read at startup.
@@ -385,16 +417,23 @@ function Start-Desktop {
         # Starting the desktop switches its home-screen role back on, if a cable pulled last time switched it off.
         # (Waiting with "am start -W" can hang, so the loop waits up to 5 seconds for the role instead.)
         $homes = 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
-        [void](Invoke-Phone "am start -n $deskActivity; for i in 1 2 3 4 5 6 7 8 9 10; do $homes | grep -q '$deskHome' && break; sleep 0.5; done; cmd package set-home-activity $deskHome; ime enable $deskIme; ime set $deskIme")
+        [void](Invoke-Phone "am start -n $deskActivity --ez sideways $("$($desk.Turned)".ToLower()); for i in 1 2 3 4 5 6 7 8 9 10; do $homes | grep -q '$deskHome' && break; sleep 0.5; done; cmd package set-home-activity $deskHome; ime enable $deskIme; ime set $deskIme")
         # Open the desktop as the home screen, which replaces the copy started above. Without this, the Home
         # button would open a second desktop. Skipped if the phone kept its own home screen.
         $homeIntent = '-a android.intent.action.MAIN -c android.intent.category.HOME'
         [void](Invoke-Phone "cmd package resolve-activity --brief $homeIntent | grep -q '$deskHome' && am start $homeIntent")
+        # Some phones may refuse to turn the screen. They get the largest size that doesn't need it.
+        if ($desk.Turned -and -not (Test-Sideways)) {
+            $desk = Get-DesktopSize $false
+            [void](Invoke-Phone "wm size $($desk.Size); wm density $($desk.Density)")
+        }
         Start-DesktopNavigation $sdk
 
         $slow = (Invoke-Phone 'getprop ro.config.low_ram') -eq 'true'
-        # Too low a bit rate smears icon edges and small text; low-memory phones keep the lighter stream.
-        $bitRate = if ($slow) { '4M' } else { '8M' }
+        # Too low a bit rate smears icon edges and small text, and a larger picture needs more. Phones with
+        # little memory get a lighter stream.
+        $perMillion = if ($slow) { 6 } else { 8 }
+        $bitRate = "$([int][math]::Max($perMillion, [math]::Ceiling($perMillion * $desk.Width * $desk.Height / 1e6)))M"
         $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', "--video-bit-rate=$bitRate")
         if ($sdk -lt 30 -or $slow) { $opts += '--no-audio' }   # sound forwarding needs Android 11 and some spare power
         if (-not $Windowed) { $opts += '--fullscreen' }
