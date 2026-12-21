@@ -125,8 +125,11 @@ public class DeskActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (!isHome(getIntent())) return;
-        for (ActivityManager.AppTask t : getSystemService(ActivityManager.class).getAppTasks())
-            if (!isHome(t.getTaskInfo().baseIntent)) t.finishAndRemoveTask();
+        for (ActivityManager.AppTask t : getSystemService(ActivityManager.class).getAppTasks()) {
+            Intent i = t.getTaskInfo().baseIntent;
+            boolean desktop = i.getComponent() != null && DeskActivity.class.getName().equals(i.getComponent().getClassName());
+            if (desktop && !isHome(i)) t.finishAndRemoveTask();
+        }
     }
 
     // While the first copy is in front, Android gives it the request to open the home screen instead of
