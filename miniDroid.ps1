@@ -35,6 +35,7 @@ $dockButtons   = "$app/.NavService"   # the accessibility service behind the doc
 $navOverlay    = 'com.android.internal.systemui.navbar'   # .threebutton, .twobutton or .gestural
 $navModes      = @{ '0' = 'threebutton'; '1' = 'twobutton'; '2' = 'gestural' }
 $hideNav       = 'immersive.navigation=*'
+$hideOldAppWarning = 'debug.wm.disable_deprecated_target_sdk_dialog'
 
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -206,6 +207,8 @@ function Restore-Phone {
     # A launcher that was running keeps the desktop's sideways layout (icons down one side), so start it afresh.
     $restart = if ($to.Launcher) { "am force-stop $(($to.Launcher -split '/')[0]); " }
     [void](Invoke-Phone "${restart}input keyevent KEYCODE_HOME")
+    # Only now that the desktop is gone, or closing it would bring the warning up.
+    if ((Invoke-Phone "getprop $hideOldAppWarning") -eq '1') { [void](Invoke-Phone "setprop $hideOldAppWarning 0") }
 
     # Keep the saved state if the phone was unplugged, so Restore can finish the job later.
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
@@ -313,6 +316,9 @@ function Start-Desktop {
         if ([long]::TryParse((Invoke-Phone 'date +%s'), [ref]$phoneTime) -and [math]::Abs($now.ToUnixTimeSeconds() - $phoneTime) -gt 3600) {
             [void](Invoke-Phone "cmd alarm set-time $($now.ToUnixTimeMilliseconds())")
         }
+        # Android 14 and newer cover the desktop with a warning that the app was built for an older version (on
+        # purpose, see app\AndroidManifest.xml). Turned back on when the session ends.
+        if ($sdk -ge 34) { [void](Invoke-Phone "setprop $hideOldAppWarning 1") }
         # If the cable comes out, the app resets the screen size itself, which needs this permission until the session ends.
         [void](Invoke-Phone "pm grant $app $secureSettings")
         [void](Invoke-Phone "appops set $app SYSTEM_ALERT_WINDOW allow; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; wm size $($desk.Size); wm density $($desk.Density)")
