@@ -6,6 +6,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Point;
@@ -29,6 +30,7 @@ final class Apps {
         String label;
         ComponentName name;
         Drawable icon;
+        boolean portrait;   // the app only works upright, as on a phone
     }
 
     private static final int WINDOWING_MODE_FREEFORM = 5;
@@ -104,19 +106,30 @@ final class Apps {
             if (a.name.getClassName().equals("com.android.documentsui.LauncherActivity"))
                 a.name = new ComponentName(a.name.getPackageName(), "com.android.documentsui.files.FilesActivity");
             a.icon = r.loadIcon(pm);
+            a.portrait = isPortrait(r.activityInfo.screenOrientation);
             out.add(a);
         }
         Collections.sort(out, (x, y) -> x.label.compareToIgnoreCase(y.label));
         return out;
     }
 
+    private static boolean isPortrait(int o) {
+        return o == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT || o == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                || o == ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT || o == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
+    }
+
     static void open(Context c, App a) {
         Point s = new Point();
         ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(s);
         float d = c.getResources().getDisplayMetrics().density;
+        int wide = s.x * 58 / 100;
+        // Apps that only work upright get a tall, phone-shaped window. In a wide one they are
+        // stretched sideways or shown small with black bars, depending on the Android version.
+        int h = s.y * (a.portrait ? 72 : 66) / 100;
+        int w = a.portrait ? Math.min(Math.max(h * 9 / 16, (int) (360 * d)), wide) : wide;
         int step = (int) (28 * d) * (cascade++ % 4);
-        int w = s.x * 58 / 100, h = s.y * 66 / 100;
-        int left = s.x * 12 / 100 + step, top = (int) (34 * d) + step / 2;
+        int left = Math.min(s.x * 12 / 100 + step, s.x - w);
+        int top = (int) (34 * d) + step / 2;
 
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 .setComponent(a.name)
