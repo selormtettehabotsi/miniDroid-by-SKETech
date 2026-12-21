@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.BatteryManager;
+import android.os.Process;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
@@ -18,7 +19,8 @@ final class Fallback {
     static final String USB_STATE = "android.hardware.usb.action.USB_STATE";
     static final String HOME = "com.minidroid.desk.Home";   // the desktop's home-screen role, an activity-alias
     private static final String POLICY_CONTROL = "policy_control", HIDE_NAV = "immersive.navigation=*";
-    private static final int USER_CURRENT = -2;   // UserHandle.USER_CURRENT, as "wm density reset" uses
+    // This user's own id. An app may not pass USER_CURRENT (-2), as "wm density reset" does: Android refuses it.
+    private static final int USER = Process.myUid() / 100000;
 
     /** Whether the phone has a USB data connection to a computer. */
     static boolean pluggedIntoPc(Context c) {
@@ -52,7 +54,7 @@ final class Fallback {
             Class<?> iwm = Class.forName("android.view.IWindowManager");
             Object wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null);
             iwm.getMethod("clearForcedDisplaySize", int.class).invoke(wm, Display.DEFAULT_DISPLAY);
-            iwm.getMethod("clearForcedDisplayDensityForUser", int.class, int.class).invoke(wm, Display.DEFAULT_DISPLAY, USER_CURRENT);
+            iwm.getMethod("clearForcedDisplayDensityForUser", int.class, int.class).invoke(wm, Display.DEFAULT_DISPLAY, USER);
         } catch (Exception e) {
             Log.w("miniDroid", "Could not reset the screen size", e);
         }
