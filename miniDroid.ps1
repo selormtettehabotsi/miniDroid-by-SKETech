@@ -149,6 +149,22 @@ function Restore-Phone {
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
 }
 
+# The primary screen's real pixels. Screen.Bounds is scaled down on PCs that use display scaling
+# (125%, 150%...), because Windows PowerShell doesn't declare itself DPI-aware, and a desktop made at
+# that size would be stretched to fill the screen.
+function Get-ScreenPixels {
+    Add-Type -Namespace MiniDroid -Name Gdi -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hwnd);
+[DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+[DllImport("gdi32.dll")] public static extern int GetDeviceCaps(IntPtr dc, int index);
+'@
+    $dc = [MiniDroid.Gdi]::GetDC([IntPtr]::Zero)
+    try { $w = [MiniDroid.Gdi]::GetDeviceCaps($dc, 118); $h = [MiniDroid.Gdi]::GetDeviceCaps($dc, 117) }   # DESKTOPHORZRES, DESKTOPVERTRES
+    finally { [void][MiniDroid.Gdi]::ReleaseDC([IntPtr]::Zero, $dc) }
+    if ($w -gt 0 -and $h -gt 0) { return [pscustomobject]@{ Width = $w; Height = $h } }
+    [Windows.Forms.Screen]::PrimaryScreen.Bounds
+}
+
 # Matches the PC screen's shape, within what Android allows (twice the phone's own
 # width) and without asking a phone to draw far more pixels than its screen has.
 function Get-DesktopSize {
@@ -162,11 +178,13 @@ function Get-DesktopSize {
         }
     }
     else {
-        $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $screen = Get-ScreenPixels
         $scale = (1, (2 * $pw / $screen.Width), (2 * $ph / $screen.Height), (1920 / $screen.Width),
                   [math]::Sqrt(1.3 * $pw * $ph / ($screen.Width * $screen.Height)) | Measure-Object -Minimum).Minimum
-        $w = [int][math]::Floor($screen.Width * $scale / 2) * 2
-        $h = [int][math]::Floor($screen.Height * $scale / 2) * 2
+        # Multiples of 8, because the video encoder needs them: any other size is resized on the phone
+        # and again on the PC, which makes text and icons look soft.
+        $w = [int][math]::Floor($screen.Width * $scale / 8) * 8
+        $h = [int][math]::Floor($screen.Height * $scale / 8) * 8
     }
     [pscustomobject]@{ Size = "${w}x${h}"; Density = [int][math]::Round([math]::Max(72, $h * 0.23 * $TextScale)) }
 }
@@ -222,8 +240,10 @@ function Start-Desktop {
         }
         [void](Invoke-Phone "cmd package set-home-activity $deskHome; am start -n $deskHome; ime enable $deskIme; ime set $deskIme")
 
-        $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', '--video-bit-rate=4M')
         $slow = (Invoke-Phone 'getprop ro.config.low_ram') -eq 'true'
+        # Too low a bit rate smears icon edges and small text; low-memory phones keep the lighter stream.
+        $bitRate = if ($slow) { '4M' } else { '8M' }
+        $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', "--video-bit-rate=$bitRate")
         if ($sdk -lt 30 -or $slow) { $opts += '--no-audio' }   # sound forwarding needs Android 11 and some spare power
         if (-not $Windowed) { $opts += '--fullscreen' }
         Hide-Progress
