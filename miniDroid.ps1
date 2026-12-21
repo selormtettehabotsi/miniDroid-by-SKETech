@@ -214,6 +214,20 @@ function Restore-Phone {
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
 }
 
+# After a cable pull the phone puts most things back itself, but only the PC can switch the navigation
+# buttons back. So wait quietly, for up to two hours, and finish the job when the phone is plugged in again.
+function Wait-ForPhone {
+    $lock.ReleaseMutex()   # a new session may start meanwhile, and will do the restoring when it ends
+    for ($i = 0; $i -lt 1440; $i++) {
+        Start-Sleep 5
+        if ((& $adb -s $phone get-state 2>$null) -ne 'device') { continue }
+        if ((Invoke-Phone 'getprop sys.boot_completed') -ne '1') { continue }
+        try { $mine = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
+        if ($mine -and (Test-Path (Get-StateFile))) { Restore-Phone }
+        return
+    }
+}
+
 # The primary screen's real pixels. Screen.Bounds is scaled down on PCs that use display scaling
 # (125%, 150%...), because Windows PowerShell doesn't declare itself DPI-aware, and a desktop made at
 # that size would be stretched to fill the screen.
@@ -354,7 +368,11 @@ function Start-Desktop {
             & "$scrcpyDir\scrcpy.exe" ($opts + '--no-audio')
         }
     }
-    finally { Hide-Progress; Restore-Phone }
+    finally {
+        Hide-Progress
+        Restore-Phone
+        if (Test-Path (Get-StateFile)) { Wait-ForPhone }   # still there: the cable came out
+    }
 }
 
 function New-DesktopShortcut {
@@ -368,9 +386,9 @@ function New-DesktopShortcut {
     Write-Host "Created $path"
 }
 
-# Two sessions at once would fight over the phone's settings.
+# Two sessions at once would fight over the phone's settings. (Waits a moment, in case an earlier one is just restoring.)
 $lock = New-Object Threading.Mutex $false, 'miniDroid-session'
-try { $free = $lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $free = $true }
+try { $free = $lock.WaitOne(5000) } catch [Threading.AbandonedMutexException] { $free = $true }
 if (-not $free) { Stop-WithMessage 'miniDroid is already starting or running.' }
 
 Show-Progress 'Looking for the phone...'

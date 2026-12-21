@@ -27,7 +27,7 @@ The first run downloads [scrcpy](https://github.com/Genymobile/scrcpy), installs
 
 Press **Alt + F4** to stop. The phone's own screen size, home screen and keyboard come back, and any floating windows close.
 
-If the cable comes out during a session, the phone gets its own screen size, home screen and keyboard back after a few seconds. Floating windows stay open until you close them. To put back anything else, plug the phone back in and double-click **Restore phone.cmd**.
+If the cable comes out during a session, the phone gets its own screen size, home screen and keyboard back after a few seconds. Floating windows stay open until you close them. Plug the phone back in within two hours and the PC puts back the rest by itself. After that, or if you restarted the PC, double-click **Restore phone.cmd**.
 
 ## Options
 
@@ -61,7 +61,7 @@ Other phones should work but are **untested**. Phone makers change how Android h
 Known limits:
 
 - The dock disappears while the Settings app is open. Android does this for security. Middle-click returns to the desktop.
-- If the cable comes out during a session on Android 11 or newer, the phone keeps gesture navigation until you plug it back in and run **Restore phone.cmd**.
+- If the cable comes out during a session on Android 11 or newer, the phone keeps gesture navigation until you plug it back into the PC.
 - Android limits the desktop to twice the phone's screen width, so low-resolution phones look a little soft.
 - Sound plays on the PC on Android 11 and newer. On Android 11 the phone must be unlocked when the desktop starts; miniDroid reminds you. On low-memory phones sound stays on the phone.
 - Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
