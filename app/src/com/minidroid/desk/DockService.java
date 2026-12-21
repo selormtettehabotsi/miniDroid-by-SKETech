@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
@@ -46,6 +47,7 @@ public class DockService extends Service {
     private WindowManager wm;
     private LinearLayout dock;   // slides out from the left edge
     private View edge;           // a thin strip along the left edge that brings the dock out
+    private View sideways;       // an invisible window that keeps the screen on its side (see Sideways)
     private final Runnable appsChanged = () -> { if (dock != null) { hide(); show(); } };
     private final Runnable slideAway = this::slideAway;
 
@@ -78,6 +80,7 @@ public class DockService extends Service {
         startForeground(1, new Notification.Builder(this, "dock")
                 .setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("miniDroid desktop is on")
                 .setContentText("By SKETech").build());
+        holdSideways();
         if (dock == null) show();
         return START_NOT_STICKY;
     }
@@ -93,6 +96,7 @@ public class DockService extends Service {
         unregisterReceiver(usb);
         Apps.removeChangeListener(appsChanged);
         hide();
+        if (sideways != null) wm.removeView(sideways);
         super.onDestroy();
     }
 
@@ -172,6 +176,18 @@ public class DockService extends Service {
         stripLp.setTitle("miniDroid dock edge");
         edge = strip;
         wm.addView(strip, stripLp);
+    }
+
+    // Separate from the dock, which is taken down and put up again whenever the screen changes.
+    private void holdSideways() {
+        if (sideways != null || !Sideways.wanted(this) || !Settings.canDrawOverlays(this)) return;
+        WindowManager.LayoutParams lp = overlay(1, 1);
+        lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        lp.gravity = Gravity.LEFT | Gravity.TOP;
+        lp.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        lp.setTitle("miniDroid sideways");
+        sideways = new View(this);
+        wm.addView(sideways, lp);
     }
 
     private static WindowManager.LayoutParams overlay(int w, int h) {

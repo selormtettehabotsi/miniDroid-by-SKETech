@@ -61,6 +61,8 @@ public class DeskActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Fallback.becomeHome(this);   // miniDroid.ps1 starts this activity before making it the home screen
+        Sideways.read(this, getIntent());
+        Sideways.hold(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -136,6 +138,8 @@ public class DeskActivity extends Activity {
     // opening one, so it closes and passes the request on.
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        Sideways.read(this, i);
+        Sideways.hold(this);
         if (!isHome(i) || isHome(getIntent())) return;
         finishAndRemoveTask();
         getApplicationContext().startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
