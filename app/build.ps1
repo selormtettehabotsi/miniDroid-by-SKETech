@@ -31,6 +31,7 @@ if ($code -ne 0) { throw 'adding classes.dex failed' }
 $ks = "$here\debug.keystore"   # local signing key for this hobby build
 if (-not (Test-Path $ks)) {
     & keytool -genkeypair -keystore $ks -storepass android -keypass android -alias minidroid -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=miniDroid"; Assert-Ok 'keytool'
+    Write-Warning "Created a new signing key at $ks. Back it up: phones that have an app signed with it can only be updated by apps signed with the same key."
 }
 & "$bt\apksigner.bat" sign --ks $ks --ks-pass pass:android --out "$here\miniDroid.apk" "$o\aligned.apk"; Assert-Ok 'apksigner'
 Remove-Item $o -Recurse -Force
