@@ -23,7 +23,7 @@ param(
 $scrcpyVersion = '5.1'
 $scrcpySha256  = 'c605b06a5875f54dcceecc499dcee0eca0e3102ecfacf738660c12dbcbdc78d4'
 $app           = 'com.minidroid.desk'
-$appVersion    = 4          # keep equal to versionCode in app/AndroidManifest.xml (package.ps1 checks)
+$appVersion    = 5          # keep equal to versionCode in app/AndroidManifest.xml (package.ps1 checks)
 $deskHome      = "$app/.Home"          # the desktop as a home screen (an alias of .DeskActivity)
 $deskActivity  = "$app/.DeskActivity"
 $deskIme       = "$app/.LaptopKeyboard"
