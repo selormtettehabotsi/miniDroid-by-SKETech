@@ -12,6 +12,7 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - An upright-only app opens in a tall, phone-shaped window
 - Stopping: screen size, icon size, home-screen layout, 3-button navigation, keyboard and accessibility settings all came back
 - A real cable pull (Samsung): the phone got its own screen size, icon size, home screen and keyboard back by itself, and the PC restored its navigation setting within 10 seconds of plugging in again
+- Controllers (Samsung, kernel 3.10), with a test Xbox 360 controller made by the driver MONECT uses: every button except Guide, both sticks and triggers, two at once, connecting and removing during a session, choosing and opening an app on the desktop
 - Updating the 1.3 app to 1.4, signed with the 1.3 key
 - Sound on Android 11 only works if the phone is unlocked when the desktop starts. miniDroid now asks.
 
@@ -28,7 +29,9 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 1. **Sharper desktop on a PC with display scaling** (125% or 150%). Not tested, because both PCs so far are at 100%.
 2. **Android 8 to 10**, where the bar is hidden with `policy_control`.
 3. **A real phone with Android 12 or newer.** On the emulator, parts of the screen were sometimes drawn black, in Android's own Settings too, so that looks like the emulator. The dock's buttons weren't clicked there.
-4. **Replacing an app signed with a different key** should offer to remove the old one.
+4. **Real controllers**: one by cable, one by Bluetooth, and MONECT over Wi-Fi. Also a phone with a Linux kernel of 3.15 or newer, which uses scrcpy's own controller support instead of `app\oldphones`.
+5. **A game played with a controller.**
+6. **Replacing an app signed with a different key** should offer to remove the old one.
 
 ## Known gaps
 
@@ -43,6 +46,6 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - Build `app\miniDroid.apk` with the signing key used for 1.3 (Selorm has it), so that phones with 1.3 just update.
 - Run `package.ps1`. It refuses to package if `$appVersion` in `miniDroid.ps1` doesn't match the `versionCode` in `app\AndroidManifest.xml`. Both are 5 now.
 
-## Next, after 1.4
+## Next
 
-- Gamepads and other controllers connected to the PC, by cable or Bluetooth, should work in games on the phone.
+- Games made only for touch: let controller buttons and keys press chosen places on the screen.
