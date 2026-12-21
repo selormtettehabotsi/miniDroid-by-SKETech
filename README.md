@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File miniDroid.ps1 -Windowed
 | Option | What it does |
 |---|---|
 | `-Windowed` | Starts in a window instead of full screen |
-| `-Size 1280x720` | Sets the desktop resolution |
+| `-Size 1080x600` | Sets the desktop resolution. A smaller one is softer, but easier for a slow phone |
 | `-TextScale 1.2` | Makes everything 20% bigger |
 | `-Serial <id>` | Picks a phone when several are connected |
 | `-Shortcut` | Adds a shortcut to your Windows desktop |
@@ -72,7 +72,7 @@ Known limits:
 
 - The dock disappears while the Settings app is open. Android does this for security. Middle-click returns to the desktop.
 - If the cable comes out during a session on Android 11 or newer, the phone keeps gesture navigation until you plug it back into the PC.
-- Android limits the desktop to twice the phone's screen width, so low-resolution phones look a little soft.
+- The desktop is drawn at your PC screen's own resolution when the phone can manage it, up to 1920 pixels across. Phones with less than about 3 GB of memory get a smaller picture on large PC screens, which looks a little softer.
 - Sound plays on the PC on Android 11 and newer. On Android 11 the phone must be unlocked when the desktop starts; miniDroid reminds you. On low-memory phones sound stays on the phone.
 - Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
 - The PC side runs only on Windows for now. Help with macOS and Linux is welcome.
