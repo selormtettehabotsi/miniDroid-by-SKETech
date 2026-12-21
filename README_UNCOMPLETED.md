@@ -11,6 +11,7 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - Home, ● and **Apps** all return to the same desktop. They used to open a second one.
 - An upright-only app opens in a tall, phone-shaped window
 - Stopping: screen size, icon size, home-screen layout, 3-button navigation, keyboard and accessibility settings all came back
+- A real cable pull (Samsung): the phone got its own screen size, icon size, home screen and keyboard back by itself, and the PC restored its navigation setting within 10 seconds of plugging in again
 - Updating the 1.3 app to 1.4, signed with the 1.3 key
 - Sound on Android 11 only works if the phone is unlocked when the desktop starts. miniDroid now asks.
 
@@ -24,11 +25,10 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 
 ## Still to test on a phone
 
-1. **A real cable pull with the current build.** Start a session, pull the cable while the desktop is showing, and wait 20 seconds. The phone should get back its own screen size, icon size, home screen and keyboard. Plug it in again: within about 10 seconds its 3 buttons should come back too. If the size doesn't come back, run `adb logcat -d -s miniDroid` and look for "Could not reset the screen size".
-2. **Sharper desktop on a PC with display scaling** (125% or 150%). Not tested, because both PCs so far are at 100%.
-3. **Android 8 to 10**, where the bar is hidden with `policy_control`.
-4. **A real phone with Android 12 or newer.** On the emulator, parts of the screen were sometimes drawn black, in Android's own Settings too, so that looks like the emulator. The dock's buttons weren't clicked there.
-5. **Replacing an app signed with a different key** should offer to remove the old one.
+1. **Sharper desktop on a PC with display scaling** (125% or 150%). Not tested, because both PCs so far are at 100%.
+2. **Android 8 to 10**, where the bar is hidden with `policy_control`.
+3. **A real phone with Android 12 or newer.** On the emulator, parts of the screen were sometimes drawn black, in Android's own Settings too, so that looks like the emulator. The dock's buttons weren't clicked there.
+4. **Replacing an app signed with a different key** should offer to remove the old one.
 
 ## Known gaps
 
