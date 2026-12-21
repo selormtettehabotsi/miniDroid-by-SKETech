@@ -33,8 +33,10 @@ If the cable comes out during a session, the phone gets its own screen size, hom
 
 Connect a controller to the PC by cable, by Bluetooth, or over Wi-Fi with an app such as MONECT, and the phone sees it as a real controller. You can connect it before or during a session, and use several at once. On the desktop, the D-pad or left stick chooses an app, **A** opens it and **B** clears the search.
 
+To check a controller, open **Controller test** on the desktop. Each button gets a green tick when you press it, and the ones not pressed yet are named at the bottom. Xbox and PlayStation names are both shown. Hold **Start** for a quick game of pressing the button it asks for, and hold **Back** to leave.
+
 - The controller has to work as a gamepad in Windows. In MONECT, use its gamepad layout.
-- A game has to support controllers. Games made only for touch don't react to one.
+- A game has to support controllers. Games made only for touch don't react to one, and some games use only a few of the buttons.
 - The phone doesn't make the controller vibrate.
 
 ## Options
