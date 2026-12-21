@@ -323,6 +323,10 @@ function Start-Desktop {
         # (Waiting with "am start -W" can hang, so the loop waits up to 5 seconds for the role instead.)
         $homes = 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
         [void](Invoke-Phone "am start -n $deskActivity; for i in 1 2 3 4 5 6 7 8 9 10; do $homes | grep -q '$deskHome' && break; sleep 0.5; done; cmd package set-home-activity $deskHome; ime enable $deskIme; ime set $deskIme")
+        # Open the desktop as the home screen, which replaces the copy started above. Without this, the Home
+        # button would open a second desktop. Skipped if the phone kept its own home screen.
+        $homeIntent = '-a android.intent.action.MAIN -c android.intent.category.HOME'
+        [void](Invoke-Phone "cmd package resolve-activity --brief $homeIntent | grep -q '$deskHome' && am start $homeIntent")
         Start-DesktopNavigation $sdk
 
         $slow = (Invoke-Phone 'getprop ro.config.low_ram') -eq 'true'

@@ -199,8 +199,13 @@ public class DockService extends Service {
                 .withEndAction(() -> bar.setVisibility(View.GONE)).start();
     }
 
+    // Opens the desktop the way the Home button does, because naming the activity would make a second copy
+    // of it. If the phone didn't accept the desktop as its home screen, naming it is the only way.
     private void goHome() {
-        startActivity(new Intent(this, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo r = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        if (r == null || !getPackageName().equals(r.activityInfo.packageName)) home = new Intent(this, DeskActivity.class);
+        startActivity(home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private interface Press { boolean run(); }

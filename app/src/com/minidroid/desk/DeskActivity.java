@@ -1,6 +1,7 @@
 package com.minidroid.desk;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -111,6 +112,27 @@ public class DeskActivity extends Activity {
         reload();
         startForegroundService(new Intent(this, DockService.class));
     }
+
+    // miniDroid.ps1 has to start the desktop as an ordinary app before Android accepts it as the home
+    // screen. Once the home screen opens, that first copy is closed, so there is only one desktop.
+    @Override protected void onResume() {
+        super.onResume();
+        if (!isHome(getIntent())) return;
+        for (ActivityManager.AppTask t : getSystemService(ActivityManager.class).getAppTasks())
+            if (!isHome(t.getTaskInfo().baseIntent)) t.finishAndRemoveTask();
+    }
+
+    // While the first copy is in front, Android gives it the request to open the home screen instead of
+    // opening one, so it closes and passes the request on.
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (!isHome(i) || isHome(getIntent())) return;
+        finishAndRemoveTask();
+        getApplicationContext().startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private static boolean isHome(Intent i) { return i != null && i.hasCategory(Intent.CATEGORY_HOME); }
 
     @Override protected void onStop() {
         Apps.removeChangeListener(appsChanged);
