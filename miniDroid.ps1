@@ -127,9 +127,22 @@ function Find-Launcher {
     }
 }
 
-function Restore-Phone {
+# What to put back: the saved originals, or the phone's own defaults where nothing was saved.
+# Every value is checked, because it goes into commands run on the phone.
+function Get-RestoreTarget {
     $file = Get-StateFile
     $state = if (Test-Path $file) { Get-Content $file -Raw | ConvertFrom-Json }
+    [pscustomobject]@{
+        Ime      = if ($state.ime -match '^[\w.]+/[\w.$]+$') { $state.ime } else { '' }
+        Launcher = if ($state.home -match '^[\w.]+/[\w.$]+$') { $state.home } else { Find-Launcher }
+        Size     = if ($state.size -match '^(\d+x\d+|reset)$') { $state.size } else { 'reset' }
+        Density  = if ($state.density -match '^(\d+|reset)$') { $state.density } else { 'reset' }
+    }
+}
+
+function Restore-Phone {
+    $file = Get-StateFile
+    $to = Get-RestoreTarget
 
     # Close floating windows; they would be stuck off-screen on the phone's own display.
     $id = $null
@@ -138,13 +151,10 @@ function Restore-Phone {
         elseif ($id -and $line -match 'mWindowingMode=freeform') { [void](Invoke-Phone "am stack remove $id"); $id = $null }
     }
 
-    if ($state.ime -match '/') { [void](Invoke-Phone "ime set '$($state.ime)'") }
+    if ($to.Ime) { [void](Invoke-Phone "ime set '$($to.Ime)'") }
     [void](Invoke-Phone "ime disable $deskIme")
-    $launcher = if ($state.home) { $state.home } else { Find-Launcher }
-    if ($launcher) { [void](Invoke-Phone "cmd package set-home-activity '$launcher'") }
-    $size = if ($state.size) { $state.size } else { 'reset' }
-    $density = if ($state.density) { $state.density } else { 'reset' }
-    [void](Invoke-Phone "am force-stop $app; wm size $size; wm density $density; input keyevent KEYCODE_HOME")
+    if ($to.Launcher) { [void](Invoke-Phone "cmd package set-home-activity '$($to.Launcher)'") }
+    [void](Invoke-Phone "am force-stop $app; wm size $($to.Size); wm density $($to.Density); input keyevent KEYCODE_HOME")
 
     # Keep the saved state if the phone was unplugged, so Restore can finish the job later.
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
