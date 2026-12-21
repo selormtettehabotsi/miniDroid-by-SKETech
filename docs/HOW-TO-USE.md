@@ -33,12 +33,14 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 
 | To do this | Do this |
 |---|---|
+| Show the dock | Move the mouse to the left edge of the screen. It slides out, and hides again when the mouse leaves |
 | Open an app | Click its icon on the desktop or in the dock |
 | Find an app | Click **Search apps**, type its name and press **Enter** |
 | Move a window | Drag the bar at the top of the window |
 | Close a window | Click the **X** at its top right |
-| Go back | Right-click, or click the triangle at the bottom |
-| Return to the desktop | Click **Apps** in the dock, or the circle at the bottom |
+| Go back | Right-click, or click ◀ in the dock |
+| Return to the desktop | Click **Apps** or ● in the dock, or middle-click |
+| Switch between apps | Click ■ in the dock |
 | Type | Click a text box and use the PC keyboard |
 | Leave or return to full screen | Press **left Alt + F** |
 
@@ -55,7 +57,8 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 | "No phone found" | Try another cable or USB port, and check that USB debugging is on |
 | "The phone hasn't allowed this PC yet" | Unlock the phone, accept the prompt, and start again |
 | The phone still looks like a desktop after stopping | If the cable came out, wait a few seconds. If it still looks wrong, plug it in and double-click **Restore phone.cmd** |
-| The dock has disappeared | This is normal while Settings is open. Click the circle at the bottom |
+| The dock has disappeared | This is normal while Settings is open. Middle-click to return to the desktop |
+| Clicking ◀ ● ■ in the dock says it "needs the miniDroid dock buttons service" | Stop and start miniDroid again. If it keeps happening, your phone may block this; right-click and middle-click still work |
 | It is slow | Close some windows. Phones with little memory manage two or three light apps |
 | Websites won't open | Check the phone's Wi-Fi. Some networks need you to sign in through the browser first |
 

@@ -86,7 +86,7 @@ public class DeskActivity extends Activity {
         grid.setColumnWidth(dp(112));
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setClipToPadding(false);
-        grid.setPadding(dp(32), 0, dp(32), dp(84)); // keeps the last row clear of the dock
+        grid.setPadding(dp(32), 0, dp(32), dp(24));
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((p, v, pos, id) -> launch(shown.get(pos)));
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));

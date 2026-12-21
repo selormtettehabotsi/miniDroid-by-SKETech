@@ -60,7 +60,8 @@ Other phones should work but are **untested**. Phone makers change how Android h
 
 Known limits:
 
-- The dock disappears while the Settings app is open. Android does this for security.
+- The dock disappears while the Settings app is open. Android does this for security. Middle-click returns to the desktop.
+- If the cable comes out during a session on Android 11 or newer, the phone keeps gesture navigation until you plug it back in and run **Restore phone.cmd**.
 - Android limits the desktop to twice the phone's screen width, so low-resolution phones look a little soft.
 - Sound plays on the PC on Android 11 and newer. On Android 11 the phone must be unlocked when the desktop starts; miniDroid reminds you. On low-memory phones sound stays on the phone.
 - Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
@@ -79,7 +80,7 @@ Android can show apps on a separate virtual display, but it turns that off on lo
 
 ### What it changes on the phone
 
-During a session: screen size and density, home screen, and keyboard. These are restored when you stop. During a session the app also has permission to change secure settings (`WRITE_SECURE_SETTINGS`). It uses it only to reset the screen size if the cable comes out, and loses it when you stop. If the miniDroid keyboard is ever left on while the phone isn't plugged into a PC, it switches back to the phone's own keyboard. If the phone's clock is more than an hour wrong, it is set to match the PC.
+During a session: screen size and density, home screen, keyboard, and navigation. Android's own back, home and recents bar is hidden so the desktop gets the whole screen (Android 11 and newer switch to gesture navigation for this; older versions hide the bar). The dock's back, home and recents buttons use an accessibility service, "miniDroid dock buttons", that can only press those three buttons and can't read the screen. All of this is restored when you stop. During a session the app also has permission to change secure settings (`WRITE_SECURE_SETTINGS`). It uses it only to reset the screen size if the cable comes out, and loses it when you stop. If the miniDroid keyboard is ever left on while the phone isn't plugged into a PC, it switches back to the phone's own keyboard. If the phone's clock is more than an hour wrong, it is set to match the PC.
 
 Until you run `-Uninstall`: the miniDroid app, its permission to draw over other apps, and two developer settings (`enable_freeform_support` and `force_resizable_activities`). `-Uninstall` turns off only the ones miniDroid turned on.
 

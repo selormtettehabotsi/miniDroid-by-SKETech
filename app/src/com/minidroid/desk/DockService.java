@@ -1,5 +1,6 @@
 package com.minidroid.desk;
 
+import android.accessibilityservice.AccessibilityService;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -22,16 +23,18 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.provider.Telephony;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextClock;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A dock that stays above the app windows. */
+/** The dock: a launcher for apps and the back, home and recent-apps buttons, above the app windows. */
 public class DockService extends Service {
     // File managers that don't say they are one, so they are recognised by name instead.
     private static final String[] FILE_MANAGERS = {
@@ -41,8 +44,10 @@ public class DockService extends Service {
     };
 
     private WindowManager wm;
-    private View dock;
+    private LinearLayout dock;   // slides out from the left edge
+    private View edge;           // a thin strip along the left edge that brings the dock out
     private final Runnable appsChanged = () -> { if (dock != null) { hide(); show(); } };
+    private final Runnable slideAway = this::slideAway;
 
     // If the cable stays out for a few seconds, the PC can't put the phone back, so the phone does.
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -62,6 +67,7 @@ public class DockService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        wm = getSystemService(WindowManager.class);
         Apps.addChangeListener(appsChanged);
         registerReceiver(usb, new IntentFilter(Fallback.USB_STATE));   // sticky: also reports the state now
     }
@@ -91,17 +97,29 @@ public class DockService extends Service {
     }
 
     private void hide() {
+        handler.removeCallbacks(slideAway);
         if (dock != null) wm.removeView(dock);
+        if (edge != null) wm.removeView(edge);
         dock = null;
+        edge = null;
     }
 
+    // Like Ubuntu's dock: hidden at the left edge, so apps get the whole screen. Touching the edge
+    // with the mouse (or a finger) slides it out; it slides away once the mouse leaves it.
     private void show() {
-        wm = getSystemService(WindowManager.class);
         if (!Settings.canDrawOverlays(this)) return;
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8), dp(5), dp(12), dp(5));
+        LinearLayout bar = new LinearLayout(this) {
+            // The dock's own hover events, before they go to its icons: moving between icons is not leaving.
+            @Override public boolean dispatchHoverEvent(MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT) handler.postDelayed(slideAway, 600);
+                else handler.removeCallbacks(slideAway);
+                return super.dispatchHoverEvent(e);
+            }
+        };
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setGravity(Gravity.CENTER_HORIZONTAL);
+        bar.setPadding(dp(5), dp(8), dp(5), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xE6182428);
         bg.setCornerRadius(dp(14));
@@ -111,42 +129,105 @@ public class DockService extends Service {
         TextView apps = new TextView(this);
         apps.setText("Apps");
         apps.setTextColor(Color.WHITE);
-        apps.setTextSize(14);
+        apps.setTextSize(13);
         apps.setGravity(Gravity.CENTER);
-        apps.setPadding(dp(10), dp(8), dp(10), dp(8));
-        apps.setOnClickListener(v -> startActivity(
-                new Intent(this, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        apps.setPadding(dp(4), dp(6), dp(4), dp(8));
+        apps.setOnClickListener(v -> { goHome(); slideAway(); });
         bar.addView(apps);
 
+        View line = new View(this);
+        line.setBackgroundColor(0x40FFFFFF);
+        LinearLayout.LayoutParams lineSize = new LinearLayout.LayoutParams(dp(30), Math.max(1, dp(1)));
+        lineSize.setMargins(0, dp(6), 0, dp(6));
+        bar.addView(line, lineSize);
+
+        addButton(bar, R.drawable.nav_back, "Back", () -> NavService.press(AccessibilityService.GLOBAL_ACTION_BACK));
+        addButton(bar, R.drawable.nav_home, "Home", () -> { if (!NavService.press(AccessibilityService.GLOBAL_ACTION_HOME)) goHome(); return true; });
+        addButton(bar, R.drawable.nav_recents, "Recent apps", () -> NavService.press(AccessibilityService.GLOBAL_ACTION_RECENTS));
+
         TextClock clock = new TextClock(this);
+        clock.setFormat12Hour("h:mm");
+        clock.setFormat24Hour("H:mm");
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(14);
-        clock.setPadding(dp(10), 0, 0, 0);
+        clock.setTextSize(13);
+        clock.setGravity(Gravity.CENTER);
+        clock.setPadding(0, dp(8), 0, 0);
         bar.addView(clock);
 
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lp.y = dp(6);
+        WindowManager.LayoutParams lp = overlay(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.LEFT | Gravity.CENTER_VERTICAL;
+        lp.x = dp(6);
         lp.setTitle("miniDroid dock");
+        bar.setVisibility(View.GONE);   // a hidden dock has no size, so it doesn't block clicks
         dock = bar;
         // Usually the app list is already loaded and the icons go in before the dock is shown.
         Apps.get(this, all -> { if (dock == bar) addPinned(bar, all); });
         wm.addView(bar, lp);
+
+        View strip = new View(this);
+        strip.setOnHoverListener((v, e) -> { if (e.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) slideOut(); return true; });
+        strip.setOnTouchListener((v, e) -> { if (e.getActionMasked() == MotionEvent.ACTION_DOWN) slideOut(); return true; });
+        WindowManager.LayoutParams stripLp = overlay(dp(4), WindowManager.LayoutParams.MATCH_PARENT);
+        stripLp.gravity = Gravity.LEFT | Gravity.TOP;
+        stripLp.setTitle("miniDroid dock edge");
+        edge = strip;
+        wm.addView(strip, stripLp);
+    }
+
+    private static WindowManager.LayoutParams overlay(int w, int h) {
+        return new WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+    }
+
+    private void slideOut() {
+        handler.removeCallbacks(slideAway);
+        handler.postDelayed(slideAway, 2500);   // in case the mouse never comes in, or there is no mouse
+        if (dock == null) return;
+        if (dock.getVisibility() != View.VISIBLE) {
+            dock.setVisibility(View.VISIBLE);
+            dock.setAlpha(0f);
+            dock.setTranslationX(-dp(80));
+        }
+        dock.animate().translationX(0).alpha(1f).setDuration(150).start();   // also turns back a slide away
+    }
+
+    private void slideAway() {
+        handler.removeCallbacks(slideAway);
+        if (dock == null || dock.getVisibility() != View.VISIBLE) return;
+        LinearLayout bar = dock;
+        bar.animate().translationX(-dp(80)).alpha(0f).setDuration(150)
+                .withEndAction(() -> bar.setVisibility(View.GONE)).start();
+    }
+
+    private void goHome() {
+        startActivity(new Intent(this, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    private interface Press { boolean run(); }
+
+    private void addButton(LinearLayout bar, int icon, String label, Press press) {
+        ImageView b = new ImageView(this);
+        b.setImageResource(icon);
+        b.setContentDescription(label);
+        b.setTooltipText(label);
+        b.setPadding(dp(8), dp(6), dp(8), dp(6));
+        b.setOnClickListener(v -> {
+            if (!press.run()) Toast.makeText(this, label + " needs the miniDroid dock buttons service. Right-click goes back.", Toast.LENGTH_SHORT).show();
+            slideAway();
+        });
+        bar.addView(b, new LinearLayout.LayoutParams(dp(40), dp(36)));
     }
 
     private void addPinned(LinearLayout bar, List<Apps.App> all) {
-        int at = 1;   // after the Apps button, before the clock
+        int at = 1;   // after the Apps button, before the line and the system buttons
         for (Apps.App a : pinned(all)) {
             ImageView iv = new ImageView(this);
             iv.setImageDrawable(a.icon);
             iv.setContentDescription(a.label);
             iv.setTooltipText(a.label);
-            iv.setPadding(dp(5), dp(2), dp(5), dp(2));
-            iv.setOnClickListener(v -> Apps.open(this, a));
-            bar.addView(iv, at++, new LinearLayout.LayoutParams(dp(46), dp(40)));
+            iv.setPadding(dp(4), dp(4), dp(4), dp(4));
+            iv.setOnClickListener(v -> { Apps.open(this, a); slideAway(); });
+            bar.addView(iv, at++, new LinearLayout.LayoutParams(dp(44), dp(44)));
         }
     }
 

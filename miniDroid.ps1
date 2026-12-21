@@ -31,6 +31,10 @@ $apk           = "$PSScriptRoot\app\miniDroid.apk"
 $scrcpyDir     = "$PSScriptRoot\scrcpy\scrcpy-win64-v$scrcpyVersion"
 $freeformKeys  = 'enable_freeform_support', 'force_resizable_activities'
 $secureSettings = 'android.permission.WRITE_SECURE_SETTINGS'
+$dockButtons   = "$app/.NavService"   # the accessibility service behind the dock's back, home and recents
+$navOverlay    = 'com.android.internal.systemui.navbar'   # .threebutton, .twobutton or .gestural
+$navModes      = @{ '0' = 'threebutton'; '1' = 'twobutton'; '2' = 'gestural' }
+$hideNav       = 'immersive.navigation=*'
 
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -116,6 +120,9 @@ function Save-PhoneState {
         ime     = Invoke-Phone 'settings get secure default_input_method'
         size    = if ($wmSize -match 'Override size: (\d+x\d+)') { $Matches[1] } else { 'reset' }
         density = if ($wmDensity -match 'Override density: (\d+)') { $Matches[1] } else { 'reset' }
+        nav     = Invoke-Phone 'settings get secure navigation_mode'    # 0 three buttons, 1 two, 2 gestures
+        policy  = Invoke-Phone 'settings get global policy_control'
+        access  = Invoke-Phone 'settings get secure accessibility_enabled'
     }
     New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
     $state | ConvertTo-Json | Out-File $file -Encoding ascii
@@ -139,6 +146,44 @@ function Get-RestoreTarget {
         Launcher = if ($state.home -match '^[\w.]+/[\w.$]+$') { $state.home } else { Find-Launcher }
         Size     = if ($state.size -match '^(\d+x\d+|reset)$') { $state.size } else { 'reset' }
         Density  = if ($state.density -match '^(\d+|reset)$') { $state.density } else { 'reset' }
+        Nav      = if ($state.nav -match '^[012]$') { $state.nav } else { '' }
+        Policy   = if ($state.policy -match '^[\w.=*,:-]+$' -and $state.policy -notin 'null', $hideNav) { $state.policy } else { '' }
+        Access   = if ($state.access -match '^[01]$') { $state.access } else { '' }
+    }
+}
+
+# The accessibility services the person uses, without miniDroid's.
+function Get-OtherAccessibilityServices([string]$list) {
+    @(($list -split ':') | Where-Object { $_ -match '^[\w.]+/[\w.$]+$' -and $_ -notlike "$app/*" })
+}
+
+# For a session the desktop gets the whole screen: Android's own back, home and recents bar is hidden
+# and the dock's buttons do its job. Android 11 and newer switch to gesture navigation for that (it
+# leaves only a thin handle); older versions hide the bar with an "immersive" setting.
+function Start-DesktopNavigation([int]$sdk) {
+    if ($sdk -ge 30) {
+        if ((Invoke-Phone 'cmd overlay list android') -match "(?m)$([regex]::Escape("$navOverlay.gestural"))\s*$") {
+            [void](Invoke-Phone "cmd overlay enable-exclusive --category $navOverlay.gestural")
+        }
+    }
+    else { [void](Invoke-Phone "settings put global policy_control '$hideNav'") }
+    $others = Get-OtherAccessibilityServices (Invoke-Phone 'settings get secure enabled_accessibility_services')
+    [void](Invoke-Phone "settings put secure enabled_accessibility_services '$((@($others) + $dockButtons) -join ':')'; settings put secure accessibility_enabled 1")
+}
+
+# Puts back the navigation bar and the accessibility settings as they were before the session.
+function Stop-DesktopNavigation($to) {
+    $list = Invoke-Phone 'settings get secure enabled_accessibility_services'
+    $others = Get-OtherAccessibilityServices $list
+    if ($list -like "*$app/*") {
+        [void](Invoke-Phone $(if ($others) { "settings put secure enabled_accessibility_services '$($others -join ':')'" } else { 'settings delete secure enabled_accessibility_services' }))
+    }
+    if ($to.Access) { [void](Invoke-Phone "settings put secure accessibility_enabled $($to.Access)") }
+    if ($to.Nav -and (Invoke-Phone 'settings get secure navigation_mode') -ne $to.Nav) {
+        [void](Invoke-Phone "cmd overlay enable-exclusive --category $navOverlay.$($navModes[$to.Nav])")
+    }
+    if ((Invoke-Phone 'settings get global policy_control') -eq $hideNav) {
+        [void](Invoke-Phone $(if ($to.Policy) { "settings put global policy_control '$($to.Policy)'" } else { 'settings delete global policy_control' }))
     }
 }
 
@@ -153,6 +198,7 @@ function Restore-Phone {
         elseif ($id -and $line -match 'mWindowingMode=freeform') { [void](Invoke-Phone "am stack remove $id"); $id = $null }
     }
 
+    Stop-DesktopNavigation $to
     if ($to.Ime) { [void](Invoke-Phone "ime set '$($to.Ime)'") }
     [void](Invoke-Phone "ime disable $deskIme")
     if ($to.Launcher) { [void](Invoke-Phone "cmd package set-home-activity '$($to.Launcher)'") }
@@ -274,6 +320,7 @@ function Start-Desktop {
         # (Waiting with "am start -W" can hang, so the loop waits up to 5 seconds for the role instead.)
         $homes = 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
         [void](Invoke-Phone "am start -n $deskActivity; for i in 1 2 3 4 5 6 7 8 9 10; do $homes | grep -q '$deskHome' && break; sleep 0.5; done; cmd package set-home-activity $deskHome; ime enable $deskIme; ime set $deskIme")
+        Start-DesktopNavigation $sdk
 
         $slow = (Invoke-Phone 'getprop ro.config.low_ram') -eq 'true'
         # Too low a bit rate smears icon edges and small text; low-memory phones keep the lighter stream.

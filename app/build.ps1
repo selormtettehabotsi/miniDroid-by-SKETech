@@ -16,10 +16,11 @@ function Assert-Ok($step) { if ($LASTEXITCODE -ne 0) { throw "$step failed" } }
 
 if (Test-Path $o) { Remove-Item $o -Recurse -Force }
 New-Item -ItemType Directory "$o\classes" | Out-Null
-$src = Get-ChildItem "$here\src" -Recurse -Filter *.java | ForEach-Object FullName
+$src = @(Get-ChildItem "$here\src" -Recurse -Filter *.java | ForEach-Object FullName)
 
 & "$bt\aapt2.exe" compile --dir "$here\res" -o "$o\res.zip"; Assert-Ok 'aapt2 compile'
-& "$bt\aapt2.exe" link -I $jar --manifest "$here\AndroidManifest.xml" -o "$o\base.apk" "$o\res.zip"; Assert-Ok 'aapt2'
+& "$bt\aapt2.exe" link -I $jar --manifest "$here\AndroidManifest.xml" -o "$o\base.apk" --java "$o\gen" "$o\res.zip"; Assert-Ok 'aapt2'
+$src += Get-ChildItem "$o\gen" -Recurse -Filter *.java | ForEach-Object FullName   # R.java, for the app's resources
 & javac -nowarn -source 8 -target 8 -bootclasspath "$jar;$bt\core-lambda-stubs.jar" -d "$o\classes" $src; Assert-Ok 'javac'
 & "$bt\d8.bat" --release --min-api 26 --lib $jar --output $o (Get-ChildItem "$o\classes" -Recurse -Filter *.class | ForEach-Object FullName); Assert-Ok 'd8'
 Push-Location $o

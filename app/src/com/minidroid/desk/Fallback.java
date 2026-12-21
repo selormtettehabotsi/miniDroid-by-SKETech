@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.BatteryManager;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 
@@ -16,6 +17,7 @@ import android.view.Display;
 final class Fallback {
     static final String USB_STATE = "android.hardware.usb.action.USB_STATE";
     static final String HOME = "com.minidroid.desk.Home";   // the desktop's home-screen role, an activity-alias
+    private static final String POLICY_CONTROL = "policy_control", HIDE_NAV = "immersive.navigation=*";
     private static final int USER_CURRENT = -2;   // UserHandle.USER_CURRENT, as "wm density reset" uses
 
     /** Whether the phone has a USB data connection to a computer. */
@@ -27,11 +29,14 @@ final class Fallback {
     }
 
     /**
-     * Gives the phone back its own screen size, density and home screen. The keyboard hands itself back
-     * (see LaptopKeyboard). Floating windows stay open; the person can close them.
+     * Gives the phone back its own screen size, density, home screen and (on Android 10 and older) its
+     * navigation bar, and switches off the dock buttons service. The keyboard hands itself back (see
+     * LaptopKeyboard). Floating windows stay open; the person can close them.
      */
     static void restore(Context c) {
         resetDisplay();
+        NavService.stop();
+        showNavigationBar(c);
         // Stop being a home screen, so the phone's own launcher takes over. The next session turns it back on.
         c.getPackageManager().setComponentEnabledSetting(new ComponentName(c.getPackageName(), HOME),
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
@@ -50,6 +55,17 @@ final class Fallback {
             iwm.getMethod("clearForcedDisplayDensityForUser", int.class, int.class).invoke(wm, Display.DEFAULT_DISPLAY, USER_CURRENT);
         } catch (Exception e) {
             Log.w("miniDroid", "Could not reset the screen size", e);
+        }
+    }
+
+    // On Android 10 and older the PC hides the navigation bar with this setting, which the app may undo.
+    // (On newer Android it switches to gesture navigation, which only the PC can switch back.)
+    private static void showNavigationBar(Context c) {
+        try {
+            if (HIDE_NAV.equals(Settings.Global.getString(c.getContentResolver(), POLICY_CONTROL)))
+                Settings.Global.putString(c.getContentResolver(), POLICY_CONTROL, null);
+        } catch (Exception e) {
+            Log.w("miniDroid", "Could not show the navigation bar", e);
         }
     }
 

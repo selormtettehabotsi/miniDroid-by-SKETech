@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_description">Makes the back, home and recent apps buttons in the miniDroid dock work while the phone is used as a desktop. miniDroid turns it on only during a session, and it reads nothing on the screen.</string>
+</resources>
