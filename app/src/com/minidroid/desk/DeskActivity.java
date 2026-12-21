@@ -25,6 +25,7 @@ public class DeskActivity extends Activity {
     private List<Apps.App> all = new ArrayList<>();
     private final List<Apps.App> shown = new ArrayList<>();
     private EditText search;
+    private final Runnable appsChanged = this::reload;
     private final BaseAdapter adapter = new BaseAdapter() {
         @Override public int getCount() { return shown.size(); }
         @Override public Object getItem(int p) { return shown.get(p); }
@@ -105,9 +106,18 @@ public class DeskActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
-        all = Apps.load(this);
-        filter();
+        Apps.addChangeListener(appsChanged);
+        reload();
         startForegroundService(new Intent(this, DockService.class));
+    }
+
+    @Override protected void onStop() {
+        Apps.removeChangeListener(appsChanged);
+        super.onStop();
+    }
+
+    private void reload() {
+        Apps.get(this, apps -> { all = apps; filter(); });
     }
 
     @Override public void onBackPressed() { search.setText(""); }

@@ -1,20 +1,27 @@
 package com.minidroid.desk;
 
 import android.app.ActivityOptions;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.WindowManager;
 import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /** Lists installed apps and opens them in floating windows. */
 final class Apps {
@@ -27,7 +34,65 @@ final class Apps {
     private static final int WINDOWING_MODE_FREEFORM = 5;
     private static int cascade = 0;
 
-    static List<App> load(Context c) {
+    // The desktop and the dock share one list, read off the main thread: loading every app's
+    // icon is slow on low-memory phones. Everything below is used from the main thread only.
+    private static final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final List<Consumer<List<App>>> waiting = new ArrayList<>();
+    private static final List<Runnable> listeners = new ArrayList<>();
+    private static List<App> cache;
+    private static int generation;
+    private static boolean watching;
+
+    /** Gives the app list to done: at once if it is loaded, otherwise as soon as it is. */
+    static void get(Context context, Consumer<List<App>> done) {
+        Context c = context.getApplicationContext();
+        watch(c);
+        if (cache != null) { done.accept(cache); return; }
+        waiting.add(done);
+        if (waiting.size() == 1) load(c);
+    }
+
+    /** Runs r whenever apps are installed, removed or changed, or the phone's language changes. */
+    static void addChangeListener(Runnable r) { listeners.add(r); }
+
+    static void removeChangeListener(Runnable r) { listeners.remove(r); }
+
+    private static void load(Context c) {
+        int started = generation;
+        worker.execute(() -> {
+            List<App> apps = read(c);
+            main.post(() -> {
+                if (started != generation) { load(c); return; }   // apps changed while reading
+                cache = apps;
+                List<Consumer<List<App>>> callbacks = new ArrayList<>(waiting);
+                waiting.clear();
+                for (Consumer<List<App>> done : callbacks) done.accept(apps);
+            });
+        });
+    }
+
+    private static void watch(Context c) {
+        if (watching) return;
+        watching = true;
+        BroadcastReceiver changed = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                generation++;
+                cache = null;
+                for (Runnable r : new ArrayList<>(listeners)) r.run();
+            }
+        };
+        IntentFilter packages = new IntentFilter();
+        packages.addAction(Intent.ACTION_PACKAGE_ADDED);
+        packages.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        packages.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        packages.addAction(Intent.ACTION_PACKAGE_REPLACED);
+        packages.addDataScheme("package");
+        c.registerReceiver(changed, packages);
+        c.registerReceiver(changed, new IntentFilter(Intent.ACTION_LOCALE_CHANGED));   // labels are translated
+    }
+
+    private static List<App> read(Context c) {
         PackageManager pm = c.getPackageManager();
         Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<App> out = new ArrayList<>();

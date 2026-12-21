@@ -28,8 +28,14 @@ public class DockService extends Service {
 
     private WindowManager wm;
     private View dock;
+    private final Runnable appsChanged = () -> { if (dock != null) { hide(); show(); } };
 
     @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        Apps.addChangeListener(appsChanged);
+    }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         getSystemService(NotificationManager.class).createNotificationChannel(
@@ -47,7 +53,11 @@ public class DockService extends Service {
         show();
     }
 
-    @Override public void onDestroy() { hide(); super.onDestroy(); }
+    @Override public void onDestroy() {
+        Apps.removeChangeListener(appsChanged);
+        hide();
+        super.onDestroy();
+    }
 
     private void hide() {
         if (dock != null) wm.removeView(dock);
@@ -77,16 +87,6 @@ public class DockService extends Service {
                 new Intent(this, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
         bar.addView(apps);
 
-        for (Apps.App a : pinned()) {
-            ImageView iv = new ImageView(this);
-            iv.setImageDrawable(a.icon);
-            iv.setContentDescription(a.label);
-            iv.setTooltipText(a.label);
-            iv.setPadding(dp(5), dp(2), dp(5), dp(2));
-            iv.setOnClickListener(v -> Apps.open(this, a));
-            bar.addView(iv, dp(46), dp(40));
-        }
-
         TextClock clock = new TextClock(this);
         clock.setTextColor(Color.WHITE);
         clock.setTextSize(14);
@@ -100,12 +100,27 @@ public class DockService extends Service {
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         lp.y = dp(6);
         lp.setTitle("miniDroid dock");
-        wm.addView(bar, lp);
         dock = bar;
+        // Usually the app list is already loaded and the icons go in before the dock is shown.
+        Apps.get(this, all -> { if (dock == bar) addPinned(bar, all); });
+        wm.addView(bar, lp);
     }
 
-    private List<Apps.App> pinned() {
-        List<Apps.App> all = Apps.load(this), out = new ArrayList<>();
+    private void addPinned(LinearLayout bar, List<Apps.App> all) {
+        int at = 1;   // after the Apps button, before the clock
+        for (Apps.App a : pinned(all)) {
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(a.icon);
+            iv.setContentDescription(a.label);
+            iv.setTooltipText(a.label);
+            iv.setPadding(dp(5), dp(2), dp(5), dp(2));
+            iv.setOnClickListener(v -> Apps.open(this, a));
+            bar.addView(iv, at++, new LinearLayout.LayoutParams(dp(46), dp(40)));
+        }
+    }
+
+    private List<Apps.App> pinned(List<Apps.App> all) {
+        List<Apps.App> out = new ArrayList<>();
         for (String p : PINNED)
             for (Apps.App a : all)
                 if (a.label.toLowerCase().contains(p) && !out.contains(a)) { out.add(a); break; }
