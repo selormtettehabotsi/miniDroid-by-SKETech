@@ -35,5 +35,11 @@ if (-not (Test-Path $ks)) {
     Write-Warning "Created a new signing key at $ks. Back it up: phones that have an app signed with it can only be updated by apps signed with the same key."
 }
 & "$bt\apksigner.bat" sign --ks $ks --ks-pass pass:android --out "$here\miniDroid.apk" "$o\aligned.apk"; Assert-Ok 'apksigner'
+
+# Controller support for phones with an old Linux kernel (see app\oldphones)
+New-Item -ItemType Directory "$o\old", "$o\olddex" | Out-Null
+& javac -nowarn -source 8 -target 8 -bootclasspath "$jar;$bt\core-lambda-stubs.jar" -d "$o\old" (Get-ChildItem "$here\oldphones" -Recurse -Filter *.java | ForEach-Object FullName); Assert-Ok 'javac'
+& "$bt\d8.bat" --release --min-api 26 --lib $jar --classpath "$o\old" --output "$o\olddex" (Get-ChildItem "$o\old" -Recurse -Filter UhidManager*.class | ForEach-Object FullName); Assert-Ok 'd8'
+Copy-Item "$o\olddex\classes.dex" "$here\oldphones.dex" -Force
 Remove-Item $o -Recurse -Force
-"Built $here\miniDroid.apk"
+"Built $here\miniDroid.apk and oldphones.dex"
