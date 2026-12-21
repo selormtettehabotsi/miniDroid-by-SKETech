@@ -203,10 +203,15 @@ function Restore-Phone {
     if ($to.Ime) { [void](Invoke-Phone "ime set '$($to.Ime)'") }
     [void](Invoke-Phone "ime disable $deskIme")
     if ($to.Launcher) { [void](Invoke-Phone "cmd package set-home-activity '$($to.Launcher)'") }
-    [void](Invoke-Phone "wm size $($to.Size); wm density $($to.Density); am force-stop $app; pm revoke $app $secureSettings")
+    [void](Invoke-Phone "wm size $($to.Size); wm density $($to.Density)")
     # A launcher that was running keeps the desktop's sideways layout (icons down one side), so start it afresh.
-    $restart = if ($to.Launcher) { "am force-stop $(($to.Launcher -split '/')[0]); " }
-    [void](Invoke-Phone "${restart}input keyevent KEYCODE_HOME")
+    # If it was on screen, Android reopens it by itself; pressing Home as well can crash it while it loads.
+    $goHome = 'input keyevent KEYCODE_HOME'
+    if ($to.Launcher) {
+        $package = ($to.Launcher -split '/')[0]
+        $goHome = "am force-stop $package; sleep 1; dumpsys activity activities | grep 'ResumedActivity.*$package/' >/dev/null || $goHome"
+    }
+    [void](Invoke-Phone "$goHome; sleep 1; am force-stop $app; pm revoke $app $secureSettings")
     # Only now that the desktop is gone, or closing it would bring the warning up.
     if ((Invoke-Phone "getprop $hideOldAppWarning") -eq '1') { [void](Invoke-Phone "setprop $hideOldAppWarning 0") }
 
