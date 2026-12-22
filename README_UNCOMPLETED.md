@@ -21,6 +21,9 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - Sound on Android 11 only works if the phone is unlocked when the desktop starts. miniDroid now asks. (Its check for a locked phone never worked before 22 December 2026.)
 - The dock's volume buttons (HTC 10)
 - The desktop at twice the PC's size (HTC 10, 1440x2560 screen, 4 GB of memory): 2720x1536 on a 1366x768 PC. YouTube's pictures and text look crisper, at the same frame rate, and everything was put back afterwards.
+- 15 minutes of that with a YouTube video, a calculator and a clock open, while charging: the battery went from 35.7 to 39.5 °C and stayed there, at about 30 frames a second while the video played. The phone lowered its top processor speed from 2.07 to 1.56 GHz, without a visible drop.
+- Sound on the PC gets louder and quieter with the dock's volume buttons (measured)
+- Asking the phone which video sizes it can send (HTC 10), and going back to the usual size on a phone marked as too slow
 
 ## Tested on an Android 15 emulator
 
@@ -39,7 +42,11 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 4. **Real controllers**: one by cable and one by Bluetooth. Use **Controller test** on the desktop. Also a phone with a Linux kernel of 3.15 or newer, which uses scrcpy's own controller support instead of `app\oldphones`.
 5. **Replacing an app signed with a different key** should offer to remove the old one.
 6. **The sharper desktop on Android 8 to 10 and on a real 720p phone**, and a real cable pull with it. The sizes it chooses were checked by calculation for 3,960 combinations of phone, memory and PC screen.
-7. **The double-size desktop on other phones with a 1440-pixel-wide screen**, in longer use: heat, battery, and several apps open at once. Phones with a 1080-pixel-wide screen or less, and PCs with a 1920x1080 screen, usually don't use it.
+7. **The sharper sizes on other phones.** Which size a phone gets was checked by calculation for 7 kinds of phone and 7 PC screens, but only the HTC 10 has run one. Useful to try, for 15 minutes each:
+   - a phone with a 1080x2400 screen and 4 GB of memory or more, with a 1366x768 PC (2720x1536) and with a PC screen wider than 1920 (2560 across)
+   - a phone with a MediaTek chip and a 1920x1080 PC, which should now get 1920x1072 without being resized
+   - a strong phone and a 1920x1080 PC, started with `-Size 3840x2160`
+8. **The slightly higher density on Android 8 to 12**, which makes everything about 3 to 6% bigger.
 
 ## Known gaps
 
