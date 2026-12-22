@@ -357,7 +357,12 @@ function Enable-FloatingWindows {
 }
 
 function Install-App {
-    if ((Invoke-Phone "dumpsys package $app") -match 'versionCode=(\d+)' -and [int]$Matches[1] -eq $appVersion) { return }
+    if ((Invoke-Phone "dumpsys package $app") -match 'versionCode=(\d+)' -and [int]$Matches[1] -eq $appVersion) {
+        # Builds made between releases share a version number, so compare the files too.
+        if (-not (Test-Path $apk)) { return }
+        $onPhone = (Invoke-Phone "sha256sum `$(pm path $app | cut -d: -f2)") -split '\s' | Select-Object -First 1
+        if ($onPhone -eq (Get-FileHash $apk -Algorithm SHA256).Hash) { return }
+    }
     if (-not (Test-Path $apk)) { Stop-WithMessage "app\miniDroid.apk is missing.`n`nDownload a release, or build it with app\build.ps1." }
     $result = & $adb -s $phone install -r $apk 2>&1 | Out-String
     # An app signed with a different key (someone's own build) can't be updated, only replaced.
