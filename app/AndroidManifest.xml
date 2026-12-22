@@ -48,6 +48,8 @@
             android:launchMode="singleTask" android:taskAffinity="com.minidroid.controllertest" android:screenOrientation="landscape"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode" />
+        <!-- Asked by miniDroid.ps1 before a session. Only adb has this permission, so other apps can't call it. -->
+        <receiver android:name=".VideoSizes" android:exported="true" android:permission="android.permission.DUMP" />
         <service android:name=".DockService" android:exported="false" />
         <service android:name=".LaptopKeyboard" android:label="miniDroid laptop keyboard" android:exported="true"
             android:permission="android.permission.BIND_INPUT_METHOD">
