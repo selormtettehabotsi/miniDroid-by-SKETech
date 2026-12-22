@@ -72,7 +72,7 @@ Known limits:
 
 - The dock disappears while the Settings app is open. Android does this for security. Middle-click returns to the desktop.
 - If the cable comes out during a session on Android 11 or newer, the phone keeps gesture navigation until you plug it back into the PC.
-- The desktop is drawn at your PC screen's own resolution when the phone can manage it, up to 1920 pixels across. Phones with less than about 3 GB of memory get a smaller picture on large PC screens, which looks a little softer.
+- The desktop is drawn at your PC screen's own resolution when the phone can manage it, up to 1920 pixels across. Phones with a very sharp screen of their own draw it at twice that size, if their video encoder can, which makes apps look crisper. Phones with less than about 3 GB of memory get a smaller picture on large PC screens, which looks a little softer.
 - Sound plays on the PC on Android 11 and newer. On Android 11 the phone must be unlocked when the desktop starts; miniDroid reminds you. On low-memory phones sound stays on the phone.
 - Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
 - The PC side runs only on Windows for now. Help with macOS and Linux is welcome.

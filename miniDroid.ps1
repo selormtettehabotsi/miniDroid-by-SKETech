@@ -290,6 +290,30 @@ function Select-DesktopSize([int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, 
     }
 }
 
+# Strong phones draw the desktop at exactly twice the PC screen's size, and the PC shrinks it to fit. Apps then load
+# sharper pictures, small text is smoother, and colours keep the detail that video normally halves. It has to be
+# exactly twice: anything in between blends the pixels unevenly. Returns $desk unchanged if the phone can't do it.
+function Get-DoubleSize($desk, [int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, [int]$memoryMB, [bool]$mayTurn) {
+    if ($desk.Width -le $pcWidth - 8 -or $memoryMB -lt 2700) { return $desk }   # already smaller than the PC screen
+    $w = 2 * $desk.Width; $h = 2 * $desk.Height
+    if ($w * $h -gt 1.15 * $phoneWidth * $phoneHeight) { return $desk }   # not far more than its own screen has
+    $straight = $w -le 2 * $phoneWidth -and $h -le 2 * $phoneHeight
+    if (-not $straight -and -not ($mayTurn -and $w -gt $h -and $w -le 2 * $phoneHeight -and $h -le 2 * $phoneWidth)) { return $desk }
+    if ((Invoke-Phone 'getprop ro.config.low_ram') -eq 'true') { return $desk }
+    if (-not (Test-VideoSize (Invoke-Phone 'dumpsys media.player') $w $h)) { return $desk }
+    [pscustomobject]@{ Width = $w; Height = $h; Turned = -not $straight }
+}
+
+# Whether the phone's own H.264 encoder (the first one listed, which scrcpy uses) can send this size 30 times a second.
+function Test-VideoSize([string]$codecs, [int]$w, [int]$h) {
+    if ($codecs -notmatch '(?s)Media type ''video/avc'':\s+(Encoder .*?)(?=\n\s*Encoder |\nMedia type|$)') { return $false }
+    $encoder = $Matches[1]
+    if ($encoder -notmatch 'size-range = "\d+x\d+-(\d+)x(\d+)"' -or $w -gt [int]$Matches[1] -or $h -gt [int]$Matches[2]) { return $false }
+    $blocks = [math]::Ceiling($w / 16) * [math]::Ceiling($h / 16)
+    if ($encoder -match 'block-count-range = "\d+-(\d+)"' -and $blocks -gt [long]$Matches[1]) { return $false }
+    $encoder -match 'blocks-per-second-range = "\d+-(\d+)"' -and 30 * $blocks -le [long]$Matches[1]
+}
+
 function Get-DesktopSize([bool]$mayTurn = $true) {
     if ((Invoke-Phone 'wm size') -notmatch 'Physical size: (\d+)x(\d+)') { Stop-WithMessage 'Could not read the phone''s screen size.' }
     $pw = [int]$Matches[1]; $ph = [int]$Matches[2]
@@ -308,6 +332,7 @@ function Get-DesktopSize([bool]$mayTurn = $true) {
         $screen = Get-ScreenPixels
         $memory = if ((Invoke-Phone 'cat /proc/meminfo') -match 'MemTotal:\s+(\d+)') { [int]($Matches[1] / 1024) } else { 0 }
         $desk = Select-DesktopSize $pw $ph $screen.Width $screen.Height $memory $mayTurn
+        $desk = Get-DoubleSize $desk $pw $ph $screen.Width $memory $mayTurn
     }
     $desk | Add-Member Size $(if ($desk.Turned) { "$($desk.Height)x$($desk.Width)" } else { "$($desk.Width)x$($desk.Height)" })
     $desk | Add-Member Density ([int][math]::Round([math]::Max(72, $desk.Height * 0.23 * $TextScale)))
