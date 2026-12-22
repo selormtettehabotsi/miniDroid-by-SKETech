@@ -94,7 +94,25 @@ function Confirm-Choice($text) {
 
 # Quote with ' inside the command, never ": Windows PowerShell drops those on the way to adb.
 function Invoke-Phone([string]$command) {
+    if ($script:ahead -and $script:ahead.ContainsKey($command)) { return $script:ahead[$command] }
     (& $script:adb -s $script:phone shell $command | Out-String).Trim()
+}
+
+# Every call to the phone takes 0.1 to 0.2 seconds, however small. This runs many read-only commands in one call and
+# keeps the answers, which Invoke-Phone then gives when it is asked for the same command. Commands that aren't
+# listed still work, only slower. Answers that a session changes must be dropped with Clear-Ahead.
+function Read-Ahead([string[]]$commands) {
+    $script:ahead = $null
+    $mark = '--miniDroid--'
+    $answers = (Invoke-Phone (($commands | ForEach-Object { "$_; echo; echo $mark" }) -join '; ')) -split $mark
+    if ($answers.Count -le $commands.Count - 1) { return }   # the phone went away
+    $script:ahead = @{}
+    for ($i = 0; $i -lt $commands.Count; $i++) { $script:ahead[$commands[$i]] = $answers[$i].Trim() }
+}
+
+function Clear-Ahead([string[]]$commands) {
+    if (-not $commands) { $script:ahead = $null }
+    elseif ($script:ahead) { foreach ($c in $commands) { $script:ahead.Remove($c) } }
 }
 
 function Install-Scrcpy {
@@ -224,48 +242,53 @@ function Get-OtherAccessibilityServices([string]$list) {
 # and the dock's buttons do its job. Android 11 and newer switch to gesture navigation for that (it
 # leaves only a thin handle); older versions hide the bar with an "immersive" setting.
 function Start-DesktopNavigation([int]$sdk) {
+    $steps = @()
     if ($sdk -ge 30) {
         if ((Invoke-Phone 'cmd overlay list android') -match "(?m)$([regex]::Escape("$navOverlay.gestural"))\s*$") {
-            [void](Invoke-Phone "cmd overlay enable-exclusive --category $navOverlay.gestural")
+            $steps += "cmd overlay enable-exclusive --category $navOverlay.gestural"
         }
     }
-    else { [void](Invoke-Phone "settings put global policy_control '$hideNav'") }
+    else { $steps += "settings put global policy_control '$hideNav'" }
     $others = Get-OtherAccessibilityServices (Invoke-Phone 'settings get secure enabled_accessibility_services')
-    [void](Invoke-Phone "settings put secure enabled_accessibility_services '$((@($others) + $dockButtons) -join ':')'; settings put secure accessibility_enabled 1")
+    $steps += "settings put secure enabled_accessibility_services '$((@($others) + $dockButtons) -join ':')'; settings put secure accessibility_enabled 1"
+    [void](Invoke-Phone ($steps -join '; '))
 }
 
-# Puts back the navigation bar and the accessibility settings as they were before the session.
-function Stop-DesktopNavigation($to) {
+# The commands that put back the navigation bar and the accessibility settings as they were before the session.
+function Get-NavigationSteps($to) {
     $list = Invoke-Phone 'settings get secure enabled_accessibility_services'
     $others = Get-OtherAccessibilityServices $list
     if ($list -like "*$app/*") {
-        [void](Invoke-Phone $(if ($others) { "settings put secure enabled_accessibility_services '$($others -join ':')'" } else { 'settings delete secure enabled_accessibility_services' }))
+        if ($others) { "settings put secure enabled_accessibility_services '$($others -join ':')'" } else { 'settings delete secure enabled_accessibility_services' }
     }
-    if ($to.Access) { [void](Invoke-Phone "settings put secure accessibility_enabled $($to.Access)") }
+    if ($to.Access) { "settings put secure accessibility_enabled $($to.Access)" }
     if ($to.Nav -and (Invoke-Phone 'settings get secure navigation_mode') -ne $to.Nav) {
-        [void](Invoke-Phone "cmd overlay enable-exclusive --category $navOverlay.$($navModes[$to.Nav])")
+        "cmd overlay enable-exclusive --category $navOverlay.$($navModes[$to.Nav])"
     }
     if ((Invoke-Phone 'settings get global policy_control') -eq $hideNav) {
-        [void](Invoke-Phone $(if ($to.Policy) { "settings put global policy_control '$($to.Policy)'" } else { 'settings delete global policy_control' }))
+        if ($to.Policy) { "settings put global policy_control '$($to.Policy)'" } else { 'settings delete global policy_control' }
     }
 }
 
 function Restore-Phone {
     $file = Get-StateFile
+    Read-Ahead 'am stack list', 'settings get secure enabled_accessibility_services', 'settings get secure navigation_mode',
+        'settings get global policy_control', "getprop $hideOldAppWarning"
     $to = Get-RestoreTarget
+    $steps = @()
 
     # Close floating windows; they would be stuck off-screen on the phone's own display.
     $id = $null
     foreach ($line in (Invoke-Phone 'am stack list') -split '\r?\n') {
         if ($line -match '^(?:Root)?(?:Stack|Task) id=(\d+)') { $id = $Matches[1] }
-        elseif ($id -and $line -match 'mWindowingMode=freeform') { [void](Invoke-Phone "am stack remove $id"); $id = $null }
+        elseif ($id -and $line -match 'mWindowingMode=freeform') { $steps += "am stack remove $id"; $id = $null }
     }
 
-    Stop-DesktopNavigation $to
-    if ($to.Ime) { [void](Invoke-Phone "ime set '$($to.Ime)'") }
-    [void](Invoke-Phone "ime disable $deskIme")
-    if ($to.Launcher) { [void](Invoke-Phone "cmd package set-home-activity '$($to.Launcher)'") }
-    [void](Invoke-Phone "wm size $($to.Size); wm density $($to.Density)")
+    $steps += @(Get-NavigationSteps $to)
+    if ($to.Ime) { $steps += "ime set '$($to.Ime)'" }
+    $steps += "ime disable $deskIme"
+    if ($to.Launcher) { $steps += "cmd package set-home-activity '$($to.Launcher)'" }
+    $steps += "wm size $($to.Size)", "wm density $($to.Density)"
     # A launcher that was running keeps the desktop's sideways layout (icons down one side), so start it afresh.
     # If it was on screen, Android reopens it by itself; pressing Home as well can crash it while it loads.
     $goHome = 'input keyevent KEYCODE_HOME'
@@ -273,9 +296,11 @@ function Restore-Phone {
         $package = ($to.Launcher -split '/')[0]
         $goHome = "am force-stop $package; sleep 1; dumpsys activity activities | grep 'ResumedActivity.*$package/' >/dev/null || $goHome"
     }
-    [void](Invoke-Phone "$goHome; sleep 1; am force-stop $app; pm revoke $app $secureSettings")
+    $steps += $goHome, 'sleep 1', "am force-stop $app", "pm revoke $app $secureSettings"
     # Only now that the desktop is gone, or closing it would bring the warning up.
-    if ((Invoke-Phone "getprop $hideOldAppWarning") -eq '1') { [void](Invoke-Phone "setprop $hideOldAppWarning 0") }
+    if ((Invoke-Phone "getprop $hideOldAppWarning") -eq '1') { $steps += "setprop $hideOldAppWarning 0" }
+    Clear-Ahead
+    [void](Invoke-Phone ($steps -join '; '))
 
     # Keep the saved state if the phone was unplugged, so Restore can finish the job later.
     if ((& $adb -s $phone get-state 2>$null) -eq 'device') { Remove-Item $file -ErrorAction SilentlyContinue }
@@ -457,6 +482,7 @@ function Enable-FloatingWindows {
         New-Item -ItemType File $note | Out-Null
     }
     if (-not $off) { return }
+    Clear-Ahead
     if (-not (Confirm-Choice "First-time setup: miniDroid needs to turn on two developer settings for floating windows, then restart the phone once.`n`nSave anything open on the phone. Continue?")) { exit 0 }
     foreach ($k in $off) { [void](Invoke-Phone "settings put global $k 1") }
     if ((Invoke-Phone "settings get global $($off[0])") -ne '1') {
@@ -485,6 +511,7 @@ function Install-App {
         if ($onPhone -eq (Get-FileHash $apk -Algorithm SHA256).Hash) { return }
     }
     if (-not (Test-Path $apk)) { Stop-WithMessage "app\miniDroid.apk is missing.`n`nDownload a release, or build it with app\build.ps1." }
+    Clear-Ahead
     $result = & $adb -s $phone install -r $apk 2>&1 | Out-String
     # An app signed with a different key (someone's own build) can't be updated, only replaced.
     if ($result -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match') {
@@ -536,6 +563,13 @@ function Enable-Controllers {
 }
 
 function Start-Desktop {
+    Show-Progress 'Starting the desktop...'
+    Read-Ahead (@('getprop ro.build.version.sdk', 'getprop ro.config.low_ram', 'getprop ro.build.fingerprint', 'wm size', 'wm density',
+        'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME',
+        'settings get secure default_input_method', 'settings get secure navigation_mode', 'settings get global policy_control',
+        'settings get secure accessibility_enabled', 'settings get secure enabled_accessibility_services', 'cmd overlay list android',
+        "pm path $app", "dumpsys package $app", "sha256sum `$(pm path $app | cut -d: -f2)", 'cat /proc/meminfo',
+        'test -w /dev/uhid && echo yes', 'uname -r', 'date +%s', 'dumpsys power | grep mWakefulness=') + ($freeformKeys | ForEach-Object { "settings get global $_" }))
     $sdk = [int](Invoke-Phone 'getprop ro.build.version.sdk')
     if ($sdk -lt 26) { Stop-WithMessage 'miniDroid needs Android 8.0 or newer.' }
     Enable-FloatingWindows
@@ -554,9 +588,11 @@ function Start-Desktop {
         # purpose, see app\AndroidManifest.xml). Turned back on when the session ends.
         if ($sdk -ge 34) { [void](Invoke-Phone "setprop $hideOldAppWarning 1") }
         # If the cable comes out, the app resets the screen size itself, which needs this permission until the session ends.
-        [void](Invoke-Phone "pm grant $app $secureSettings")
-        [void](Invoke-Phone "appops set $app SYSTEM_ALERT_WINDOW allow; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; wm size $($desk.Size); wm density $($desk.Density)")
-        if ((Invoke-Phone 'wm size') -notmatch "Override size: $($desk.Size)") {
+        Clear-Ahead 'wm size', 'wm density'
+        # Pressing a key takes over a second on some phones, so not when the screen is on already.
+        $wake = if ((Invoke-Phone 'dumpsys power | grep mWakefulness=') -match 'Awake') { '' } else { 'input keyevent KEYCODE_WAKEUP;' }
+        $sizeNow = Invoke-Phone "pm grant $app $secureSettings; appops set $app SYSTEM_ALERT_WINDOW allow; $wake wm dismiss-keyguard; wm size $($desk.Size); wm density $($desk.Density); wm size"
+        if ($sizeNow -notmatch "Override size: $($desk.Size)") {
             Stop-WithMessage "The phone refused the desktop screen size.`n`nOn Xiaomi, Redmi and POCO phones, turn on 'USB debugging (Security settings)' in Developer options."
         }
         # Starting the desktop switches its home-screen role back on, if a cable pulled last time switched it off.
