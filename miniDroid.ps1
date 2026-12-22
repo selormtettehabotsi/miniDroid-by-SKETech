@@ -109,11 +109,31 @@ function Get-StateFile($extension = 'json') {
     "$PSScriptRoot\state\$($script:phone -replace '[^\w.-]', '_').$extension"
 }
 
+# The navigation and accessibility settings a session changes (see Start-DesktopNavigation).
+function Get-NavigationState {
+    @{
+        nav    = Invoke-Phone 'settings get secure navigation_mode'    # 0 three buttons, 1 two, 2 gestures
+        policy = Invoke-Phone 'settings get global policy_control'
+        access = Invoke-Phone 'settings get secure accessibility_enabled'
+    }
+}
+
 # Remembers the phone's own setup. An existing file means the last session never
 # finished restoring, so it still holds the real originals and must be kept.
 function Save-PhoneState {
     $file = Get-StateFile
-    if (Test-Path $file) { return }
+    if (Test-Path $file) {
+        # A file left by 1.3 or older has no navigation settings. Those versions never changed them,
+        # so the phone's current ones are the originals; without them they wouldn't be put back.
+        $saved = Get-Content $file -Raw | ConvertFrom-Json
+        if ($null -eq $saved.nav) {
+            $state = @{}
+            $saved.PSObject.Properties | ForEach-Object { $state[$_.Name] = $_.Value }
+            $state += Get-NavigationState
+            $state | ConvertTo-Json | Out-File $file -Encoding ascii
+        }
+        return
+    }
     $homeApp = (Invoke-Phone 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME') -split '\r?\n' | Select-Object -Last 1
     $wmSize = Invoke-Phone 'wm size'; $wmDensity = Invoke-Phone 'wm density'
     $state = @{
@@ -121,10 +141,8 @@ function Save-PhoneState {
         ime     = Invoke-Phone 'settings get secure default_input_method'
         size    = if ($wmSize -match 'Override size: (\d+x\d+)') { $Matches[1] } else { 'reset' }
         density = if ($wmDensity -match 'Override density: (\d+)') { $Matches[1] } else { 'reset' }
-        nav     = Invoke-Phone 'settings get secure navigation_mode'    # 0 three buttons, 1 two, 2 gestures
-        policy  = Invoke-Phone 'settings get global policy_control'
-        access  = Invoke-Phone 'settings get secure accessibility_enabled'
     }
+    $state += Get-NavigationState
     New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
     $state | ConvertTo-Json | Out-File $file -Encoding ascii
 }
