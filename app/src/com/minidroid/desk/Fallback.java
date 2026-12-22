@@ -8,6 +8,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Process;
 import android.provider.Settings;
 import android.util.Log;
@@ -49,7 +50,7 @@ final class Fallback {
         // A launcher that was running keeps the desktop's sideways layout, so start it afresh.
         ResolveInfo launcher = c.getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
         if (launcher != null)
-            c.getSystemService(ActivityManager.class).killBackgroundProcesses(launcher.activityInfo.packageName);
+            ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).killBackgroundProcesses(launcher.activityInfo.packageName);
         c.startActivity(home);
     }
 
@@ -61,7 +62,9 @@ final class Fallback {
             Class<?> iwm = Class.forName("android.view.IWindowManager");
             Object wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null);
             iwm.getMethod("clearForcedDisplaySize", int.class).invoke(wm, Display.DEFAULT_DISPLAY);
-            iwm.getMethod("clearForcedDisplayDensityForUser", int.class, int.class).invoke(wm, Display.DEFAULT_DISPLAY, USER);
+            if (Build.VERSION.SDK_INT >= 24)
+                iwm.getMethod("clearForcedDisplayDensityForUser", int.class, int.class).invoke(wm, Display.DEFAULT_DISPLAY, USER);
+            else iwm.getMethod("clearForcedDisplayDensity", int.class).invoke(wm, Display.DEFAULT_DISPLAY);
         } catch (Exception e) {
             Log.w("miniDroid", "Could not reset the screen size", e);
         }
@@ -78,12 +81,16 @@ final class Fallback {
         }
     }
 
-    /** Undoes the home-screen part of restore(); called when a session starts. */
+    /**
+     * Switches on the desktop's home-screen role; called when a session starts. Not on Android 5 to 7, which can't be told
+     * to use it, and would ask the person which home screen to use instead (see NavService).
+     */
     static void becomeHome(Context c) {
+        if (!Old.NEW) return;
         PackageManager pm = c.getPackageManager();
         ComponentName home = new ComponentName(c.getPackageName(), HOME);
-        if (pm.getComponentEnabledSetting(home) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
-            pm.setComponentEnabledSetting(home, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+        if (pm.getComponentEnabledSetting(home) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+            pm.setComponentEnabledSetting(home, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
     }
 
     private Fallback() {}

@@ -48,6 +48,9 @@ public class DockService extends Service {
         "com.coloros.filemanager", "com.oneplus.filemanager", "com.huawei.hidisk",
     };
 
+    /** Whether a session is on: the dock is showing. */
+    static boolean on;
+
     private WindowManager wm;
     private static final int MAX_RECENT = 3;
 
@@ -77,21 +80,30 @@ public class DockService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        wm = getSystemService(WindowManager.class);
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         Apps.addChangeListener(appsChanged);
         Apps.addDockListener(iconsChanged);
         registerReceiver(usb, new IntentFilter(Fallback.USB_STATE));   // sticky: also reports the state now
     }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
-        getSystemService(NotificationManager.class).createNotificationChannel(
-                new NotificationChannel("dock", "Dock", NotificationManager.IMPORTANCE_MIN));
-        startForeground(1, new Notification.Builder(this, "dock")
-                .setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("miniDroid desktop is on")
-                .setContentText("By SKETech").build());
+        startForeground(1, notification());
+        on = true;
         holdSideways();
         if (dock == null) show();
         return START_NOT_STICKY;
+    }
+
+    @SuppressWarnings("deprecation")
+    private Notification notification() {
+        Notification.Builder b;
+        if (Old.NEW) {
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(
+                    new NotificationChannel("dock", "Dock", NotificationManager.IMPORTANCE_MIN));
+            b = new Notification.Builder(this, "dock");
+        } else b = new Notification.Builder(this).setPriority(Notification.PRIORITY_MIN);
+        return b.setSmallIcon(android.R.drawable.ic_menu_view).setContentTitle("miniDroid desktop is on")
+                .setContentText("By SKETech").build();
     }
 
     @Override public void onConfigurationChanged(Configuration c) {
@@ -101,6 +113,7 @@ public class DockService extends Service {
     }
 
     @Override public void onDestroy() {
+        on = false;
         handler.removeCallbacks(unplugged);
         unregisterReceiver(usb);
         Apps.removeChangeListener(appsChanged);
@@ -121,7 +134,7 @@ public class DockService extends Service {
     // Like Ubuntu's dock: hidden at the left edge, so apps get the whole screen. Touching the edge
     // with the mouse (or a finger) slides it out; it slides away once the mouse leaves it.
     private void show() {
-        if (!Settings.canDrawOverlays(this)) return;
+        if (!Old.canDrawOverlays(this)) return;
 
         LinearLayout bar = new LinearLayout(this) {
             // The dock's own hover events, before they go to its icons: moving between icons is not leaving.
@@ -160,7 +173,8 @@ public class DockService extends Service {
         addLine(bar);
 
         addButton(bar, R.drawable.nav_back, "Back", () -> NavService.press(AccessibilityService.GLOBAL_ACTION_BACK));
-        addButton(bar, R.drawable.nav_home, "Home", () -> { if (!NavService.press(AccessibilityService.GLOBAL_ACTION_HOME)) goHome(); return true; });
+        // On Android 5 to 7 the desktop isn't the home screen, so Home goes straight to it.
+        addButton(bar, R.drawable.nav_home, "Home", () -> { if (!Old.NEW || !NavService.press(AccessibilityService.GLOBAL_ACTION_HOME)) goHome(); return true; });
         addButton(bar, R.drawable.nav_recents, "Recent apps", () -> NavService.press(AccessibilityService.GLOBAL_ACTION_RECENTS));
         addVolumeButton(bar, R.drawable.volume_up, "Volume up", AudioManager.ADJUST_RAISE);
         addVolumeButton(bar, R.drawable.volume_down, "Volume down", AudioManager.ADJUST_LOWER);
@@ -196,7 +210,7 @@ public class DockService extends Service {
 
     // Separate from the dock, which is taken down and put up again whenever the screen changes.
     private void holdSideways() {
-        if (sideways != null || !Sideways.wanted(this) || !Settings.canDrawOverlays(this)) return;
+        if (sideways != null || !Sideways.wanted(this) || !Old.canDrawOverlays(this)) return;
         WindowManager.LayoutParams lp = overlay(1, 1);
         lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         lp.gravity = Gravity.LEFT | Gravity.TOP;
@@ -207,7 +221,7 @@ public class DockService extends Service {
     }
 
     private static WindowManager.LayoutParams overlay(int w, int h) {
-        return new WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        return new WindowManager.LayoutParams(w, h, Old.overlayType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
     }
 
@@ -253,7 +267,7 @@ public class DockService extends Service {
     // The dock stays out after a click, because changing the volume usually takes a few.
     private void addVolumeButton(LinearLayout bar, int icon, String label, int direction) {
         systemButton(bar, icon, label).setOnClickListener(v -> {
-            getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
+            ((AudioManager) getSystemService(AUDIO_SERVICE)).adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
             handler.removeCallbacks(slideAway);
             handler.postDelayed(slideAway, 4000);   // moving the mouse over the dock cancels this
         });
@@ -263,7 +277,7 @@ public class DockService extends Service {
         ImageView b = new ImageView(this);
         b.setImageResource(icon);
         b.setContentDescription(label);
-        b.setTooltipText(label);
+        if (Old.NEW) b.setTooltipText(label);
         b.setPadding(dp(8), dp(6), dp(8), dp(6));
         bar.addView(b, new LinearLayout.LayoutParams(dp(40), dp(32)));
         return b;
@@ -301,7 +315,7 @@ public class DockService extends Service {
         Drawable.ConstantState shared = a.icon.getConstantState();
         iv.setImageDrawable(shared == null ? a.icon : shared.newDrawable(getResources()));
         iv.setContentDescription(a.label);
-        iv.setTooltipText(a.label);
+        if (Old.NEW) iv.setTooltipText(a.label);
         iv.setPadding(dp(4), dp(4), dp(4), dp(4));
         iv.setOnClickListener(v -> { Apps.open(this, a); slideAway(); });
         to.addView(iv, new LinearLayout.LayoutParams(dp(44), dp(44)));

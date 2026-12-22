@@ -122,7 +122,8 @@ public class DeskActivity extends Activity {
         super.onStart();
         Apps.addChangeListener(appsChanged);
         reload();
-        startForegroundService(new Intent(this, DockService.class));
+        if (Old.NEW) startForegroundService(new Intent(this, DockService.class));
+        else startService(new Intent(this, DockService.class));
     }
 
     // miniDroid.ps1 has to start the desktop as an ordinary app before Android accepts it as the home
@@ -130,7 +131,7 @@ public class DeskActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (!isHome(getIntent())) return;
-        for (ActivityManager.AppTask t : getSystemService(ActivityManager.class).getAppTasks()) {
+        for (ActivityManager.AppTask t : ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getAppTasks()) {
             Intent i = t.getTaskInfo().baseIntent;
             boolean desktop = i.getComponent() != null && DeskActivity.class.getName().equals(i.getComponent().getClassName());
             if (desktop && !isHome(i)) t.finishAndRemoveTask();

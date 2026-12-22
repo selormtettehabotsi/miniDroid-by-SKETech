@@ -22,7 +22,7 @@ $src = @(Get-ChildItem "$here\src" -Recurse -Filter *.java | ForEach-Object Full
 & "$bt\aapt2.exe" link -I $jar --manifest "$here\AndroidManifest.xml" -o "$o\base.apk" --java "$o\gen" "$o\res.zip"; Assert-Ok 'aapt2'
 $src += Get-ChildItem "$o\gen" -Recurse -Filter *.java | ForEach-Object FullName   # R.java, for the app's resources
 & javac -nowarn -source 8 -target 8 -bootclasspath "$jar;$bt\core-lambda-stubs.jar" -d "$o\classes" $src; Assert-Ok 'javac'
-& "$bt\d8.bat" --release --min-api 26 --lib $jar --output $o (Get-ChildItem "$o\classes" -Recurse -Filter *.class | ForEach-Object FullName); Assert-Ok 'd8'
+& "$bt\d8.bat" --release --min-api 21 --lib $jar --output $o (Get-ChildItem "$o\classes" -Recurse -Filter *.class | ForEach-Object FullName); Assert-Ok 'd8'
 Push-Location $o
 & "$bt\aapt.exe" add base.apk classes.dex | Out-Null; $code = $LASTEXITCODE
 Pop-Location
@@ -39,7 +39,7 @@ if (-not (Test-Path $ks)) {
 # Controller support for phones with an old Linux kernel (see app\oldphones)
 New-Item -ItemType Directory "$o\old", "$o\olddex" | Out-Null
 & javac -nowarn -source 8 -target 8 -bootclasspath "$jar;$bt\core-lambda-stubs.jar" -d "$o\old" (Get-ChildItem "$here\oldphones" -Recurse -Filter *.java | ForEach-Object FullName); Assert-Ok 'javac'
-& "$bt\d8.bat" --release --min-api 26 --lib $jar --classpath "$o\old" --output "$o\olddex" (Get-ChildItem "$o\old" -Recurse -Filter UhidManager*.class | ForEach-Object FullName); Assert-Ok 'd8'
+& "$bt\d8.bat" --release --min-api 21 --lib $jar --classpath "$o\old" --output "$o\olddex" (Get-ChildItem "$o\old" -Recurse -Filter UhidManager*.class | ForEach-Object FullName); Assert-Ok 'd8'
 Copy-Item "$o\olddex\classes.dex" "$here\oldphones.dex" -Force
 Remove-Item $o -Recurse -Force
 "Built $here\miniDroid.apk and oldphones.dex"

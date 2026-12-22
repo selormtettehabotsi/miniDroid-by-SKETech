@@ -42,7 +42,7 @@ public class LaptopKeyboard extends InputMethodService {
         if (Build.VERSION.SDK_INT >= 28) {
             if (!switchToPreviousInputMethod()) switchToNextInputMethod(false);
         } else {
-            InputMethodManager imm = getSystemService(InputMethodManager.class);
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
             IBinder token = getWindow().getWindow().getAttributes().token;
             if (!imm.switchToLastInputMethod(token)) imm.switchToNextInputMethod(token, false);
         }

@@ -12,6 +12,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -24,7 +25,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
 
 /** Lists installed apps and the controller test, and opens them. Apps open in floating windows. */
 final class Apps {
@@ -43,6 +43,9 @@ final class Apps {
     // icon is slow on low-memory phones. Everything below is used from the main thread only.
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static final Handler main = new Handler(Looper.getMainLooper());
+    /** Takes the app list when it is loaded. (java.util.function.Consumer only came with Android 7.) */
+    interface Consumer<T> { void accept(T t); }
+
     private static final List<Consumer<List<App>>> waiting = new ArrayList<>();
     private static final List<Runnable> listeners = new ArrayList<>();
     private static List<App> cache;
@@ -132,10 +135,11 @@ final class Apps {
         // An app that was already open on the phone would come back as it was, over the whole screen and laid out for
         // the phone, because Android doesn't turn an open app into a window. So the first time in a session it is
         // opened a second time, and the phone's own copy is left alone.
-        start(c, a, a.fullScreen, !a.fullScreen && !recent.contains(a.name));
+        boolean windows = Old.windows(c);
+        start(c, a, a.fullScreen || !windows, windows && !a.fullScreen && !recent.contains(a.name));
     }
 
-    static void openWindow(Context c, App a) { start(c, a, false, true); }
+    static void openWindow(Context c, App a) { if (Old.windows(c)) start(c, a, false, true); else openFullScreen(c, a); }
 
     /** Fills the screen with an app, using the copy that already does if there is one. */
     static void openFullScreen(Context c, App a) { start(c, a, true, recent.contains(a.name) && !filling.contains(a.name)); }
@@ -159,10 +163,14 @@ final class Apps {
                 .setComponent(a.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         if (anew) i.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-        ActivityOptions o = ActivityOptions.makeBasic();
-        if (!fullScreen) o.setLaunchBounds(new Rect(left, top, left + w, top + h));
-        Bundle b = o.toBundle();
-        b.putInt("android.activity.windowingMode", fullScreen ? WINDOWING_MODE_FULLSCREEN : WINDOWING_MODE_FREEFORM);
+        // Android 5 and 6 have no windows: apps fill the screen, as they do on the phone.
+        Bundle b = null;
+        if (Build.VERSION.SDK_INT >= 24) {
+            ActivityOptions o = ActivityOptions.makeBasic();
+            if (!fullScreen) o.setLaunchBounds(new Rect(left, top, left + w, top + h));
+            b = o.toBundle();
+            b.putInt("android.activity.windowingMode", fullScreen ? WINDOWING_MODE_FULLSCREEN : WINDOWING_MODE_FREEFORM);
+        }
         try {
             c.startActivity(i, b);
         } catch (Exception e) {

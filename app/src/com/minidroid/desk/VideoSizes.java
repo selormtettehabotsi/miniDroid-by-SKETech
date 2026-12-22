@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo.VideoCapabilities;
+import android.text.TextUtils;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,6 +36,6 @@ public class VideoSizes extends BroadcastReceiver {
             String[] wh = size.split("x");
             if (can.areSizeAndRateSupported(Integer.parseInt(wh[0]), Integer.parseInt(wh[1]), fps)) ok.add(size);
         }
-        return String.join(",", ok);
+        return TextUtils.join(",", ok);
     }
 }
