@@ -67,6 +67,7 @@ function Confirm-Choice($text) {
     [Windows.Forms.MessageBox]::Show($text, 'miniDroid', 'YesNo') -eq 'Yes'
 }
 
+# Quote with ' inside the command, never ": Windows PowerShell drops those on the way to adb.
 function Invoke-Phone([string]$command) {
     (& $script:adb -s $script:phone shell $command | Out-String).Trim()
 }
@@ -315,7 +316,7 @@ function Get-DesktopSize([bool]$mayTurn = $true) {
 
 # Whether the phone's screen is now wider than tall, waiting a few seconds for it to turn.
 function Test-Sideways {
-    $size = 'dumpsys window displays | grep -m1 -oE "cur=[0-9]+x[0-9]+"'
+    $size = "dumpsys window displays | grep -m1 -oE 'cur=[0-9]+x[0-9]+'"
     for ($i = 0; $i -lt 10; $i++) {
         if ((Invoke-Phone $size) -match 'cur=(\d+)x(\d+)' -and [int]$Matches[1] -gt [int]$Matches[2]) { return $true }
         Start-Sleep -Milliseconds 500
@@ -457,10 +458,11 @@ function Start-Desktop {
         if (-not $Windowed) { $opts += '--fullscreen' }
         if (Enable-Controllers) { $opts += '--gamepad=uhid' }
         Hide-Progress
-        # Android 11 lets scrcpy capture sound only while the phone is unlocked, so ask once if it is locked.
-        $locked = 'dumpsys window | grep -cE "isKeyguardShowing=true|mShowingLockscreen=true|isStatusBarKeyguard=true"'
-        if ($sdk -eq 30 -and $opts -notcontains '--no-audio' -and [int](Invoke-Phone $locked) -gt 0) {
-            [void][Windows.Forms.MessageBox]::Show("Unlock the phone so its sound can play on this PC, then click OK.", 'miniDroid')
+        # Android 11 lets scrcpy capture sound only while the phone is unlocked, so ask until it is, or go without sound.
+        $locked = "dumpsys window | grep -cE 'isKeyguardShowing=true|mShowingLockscreen=true|isStatusBarKeyguard=true'"
+        while ($sdk -eq 30 -and $opts -notcontains '--no-audio' -and [int](Invoke-Phone $locked) -gt 0) {
+            $answer = [Windows.Forms.MessageBox]::Show("The phone is locked. Unlock it so its sound can play on this PC, then click OK.`n`nClick Cancel to start without sound.", 'miniDroid', 'OKCancel')
+            if ($answer -ne 'OK') { $opts += '--no-audio' }
         }
         & "$scrcpyDir\scrcpy.exe" $opts
         # scrcpy ends the whole session when sound capture fails, which happens on some phones.
