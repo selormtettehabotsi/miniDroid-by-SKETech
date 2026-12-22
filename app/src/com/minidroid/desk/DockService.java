@@ -239,8 +239,11 @@ public class DockService extends Service {
 
     // The dock stays out after a click, because changing the volume usually takes a few.
     private void addVolumeButton(LinearLayout bar, int icon, String label, int direction) {
-        systemButton(bar, icon, label).setOnClickListener(v -> getSystemService(AudioManager.class)
-                .adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI));
+        systemButton(bar, icon, label).setOnClickListener(v -> {
+            getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI);
+            handler.removeCallbacks(slideAway);
+            handler.postDelayed(slideAway, 4000);   // moving the mouse over the dock cancels this
+        });
     }
 
     private ImageView systemButton(LinearLayout bar, int icon, String label) {
