@@ -18,7 +18,9 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - The desktop's **Controller test**: all 18 controls, leaving and coming back, its game, and leaving with the controller
 - The sharper desktop (Samsung, 540x960 screen): 1360x768 instead of 1080x600, also with Settings and upright-only apps full screen, and everything put back afterwards. Scrolling Settings, 9 in 10 frames took 25 ms or less (16 ms at 1080x600), which still fits the 30 frames a second sent to the PC. Settings opened in 3.7 s instead of 2.9 s (measured once).
 - Updating the 1.3 app to 1.4, signed with the 1.3 key
-- Sound on Android 11 only works if the phone is unlocked when the desktop starts. miniDroid now asks.
+- Sound on Android 11 only works if the phone is unlocked when the desktop starts. miniDroid now asks. (Its check for a locked phone never worked before 22 December 2026.)
+- The dock's volume buttons (HTC 10)
+- The desktop at twice the PC's size (HTC 10, 1440x2560 screen, 4 GB of memory): 2720x1536 on a 1366x768 PC. YouTube's pictures and text look crisper, at the same frame rate, and everything was put back afterwards.
 
 ## Tested on an Android 15 emulator
 
@@ -37,6 +39,7 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 4. **Real controllers**: one by cable and one by Bluetooth. Use **Controller test** on the desktop. Also a phone with a Linux kernel of 3.15 or newer, which uses scrcpy's own controller support instead of `app\oldphones`.
 5. **Replacing an app signed with a different key** should offer to remove the old one.
 6. **The sharper desktop on Android 8 to 10 and on a real 720p phone**, and a real cable pull with it. The sizes it chooses were checked by calculation for 3,960 combinations of phone, memory and PC screen.
+7. **The double-size desktop on other phones with a 1440-pixel-wide screen**, in longer use: heat, battery, and several apps open at once. Phones with a 1080-pixel-wide screen or less, and PCs with a 1920x1080 screen, usually don't use it.
 
 ## Known gaps
 
@@ -45,6 +48,7 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - If a phone blocks the dock buttons service, clicking ◀ ● ■ shows a message. Right-click (back) and middle-click (home) still work.
 - Android 15's own taskbar crashed the emulator's system once, when a click landed while the screen was still changing size at the start of a session. The crash is in Android, not in miniDroid. If it happens on real phones, ignore clicks until the desktop is ready.
 - "System UI isn't responding" appeared once on the Samsung when miniDroid was started about a minute after the phone was switched on. It hasn't come back.
+- The HTC 10's own home screen crashed once while a session was closing. Android restarted it, and the phone's settings came back correctly.
 
 ## Before releasing 1.4
 
