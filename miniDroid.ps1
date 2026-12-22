@@ -37,6 +37,9 @@ $navOverlay    = 'com.android.internal.systemui.navbar'   # .threebutton, .twobu
 $navModes      = @{ '0' = 'threebutton'; '1' = 'twobutton'; '2' = 'gestural' }
 $hideNav       = 'immersive.navigation=*'
 $hideOldAppWarning = 'debug.wm.disable_deprecated_target_sdk_dialog'
+# The app's file on the phone, for comparing with app\miniDroid.apk. Android 5 and 6 have md5 but no sha256sum or cut.
+# Nothing if the app isn't installed (sha256sum would wait for input).
+$apkHash      = "p=`$(pm path $app); p=`${p#package:}; test `${#p} -gt 0 && { sha256sum `$p 2>/dev/null || md5 `$p; }"
 
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -216,6 +219,10 @@ function Find-Launcher {
         $name = $line.Trim()
         if ($name -match '^[\w.]+/[\w.$]+$' -and $name -notlike "$app/*" -and $name -notlike 'com.android.settings/*') { return $name }
     }
+    # Android 5 and 6 have no 'cmd'. There the home screen is the first app in Android's list of the home stack (#0).
+    if ((Invoke-Phone 'dumpsys activity activities') -match '(?s)Stack #0:.*?ActivityRecord\{\S+ u\d+ ([\w.]+/[\w.$]+)') {
+        if ($Matches[1] -notlike "$app/*") { return $Matches[1] }
+    }
 }
 
 # What to put back: the saved originals, or the phone's own defaults where nothing was saved.
@@ -274,7 +281,7 @@ function Get-NavigationSteps($to) {
 function Restore-Phone {
     $file = Get-StateFile
     Read-Ahead 'am stack list', 'settings get secure enabled_accessibility_services', 'settings get secure navigation_mode',
-        'settings get global policy_control', "getprop $hideOldAppWarning"
+        'settings get global policy_control', "getprop $hideOldAppWarning", 'getprop ro.build.version.sdk'
     $to = Get-RestoreTarget
     $steps = @()
 
@@ -288,7 +295,8 @@ function Restore-Phone {
     $steps += @(Get-NavigationSteps $to)
     if ($to.Ime) { $steps += "ime set '$($to.Ime)'" }
     $steps += "ime disable $deskIme"
-    if ($to.Launcher) { $steps += "cmd package set-home-activity '$($to.Launcher)'" }
+    # Android 5 to 7 kept their own home screen (see Start-Desktop).
+    if ($to.Launcher -and [int](Invoke-Phone 'getprop ro.build.version.sdk') -ge 26) { $steps += "cmd package set-home-activity '$($to.Launcher)'" }
     $steps += "wm size $($to.Size)", "wm density $($to.Density)"
     # A launcher that was running keeps the desktop's sideways layout (icons down one side), so start it afresh.
     # If it was on screen, Android reopens it by itself; pressing Home as well can crash it while it loads.
@@ -517,8 +525,9 @@ function Install-App {
     if ((Invoke-Phone "dumpsys package $app") -match 'versionCode=(\d+)' -and [int]$Matches[1] -eq $appVersion) {
         # Builds made between releases share a version number, so compare the files too.
         if (-not (Test-Path $apk)) { return }
-        $onPhone = (Invoke-Phone "sha256sum `$(pm path $app | cut -d: -f2)") -split '\s' | Select-Object -First 1
-        if ($onPhone -eq (Get-FileHash $apk -Algorithm SHA256).Hash) { return }
+        $onPhone = (Invoke-Phone $apkHash) -split '\s' | Select-Object -First 1
+        $kind = if ($onPhone.Length -eq 32) { 'MD5' } else { 'SHA256' }
+        if ($onPhone -eq (Get-FileHash $apk -Algorithm $kind).Hash) { return }
     }
     if (-not (Test-Path $apk)) { Stop-WithMessage "app\miniDroid.apk is missing.`n`nDownload a release, or build it with app\build.ps1." }
     Clear-Ahead
@@ -572,33 +581,17 @@ function Enable-Controllers {
     catch { $false }   # the desktop still works without controllers
 }
 
-# Android 5 to 7 can't have the desktop, which needs Android's floating windows. scrcpy can still show the
-# phone's own screen on this PC, to use with the mouse and keyboard. Nothing on the phone is changed.
-function Start-Mirror {
-    $version = Invoke-Phone 'getprop ro.build.version.release'
-    Hide-Progress
-    if (-not (Confirm-Choice "This phone has Android $version. The desktop needs Android 8.0 or newer.`n`nShow the phone's own screen on this PC instead? You can use it with the mouse and keyboard.")) { exit 0 }
-    # Sound forwarding needs Android 11, so the sound stays on the phone.
-    $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', '--video-bit-rate=8M', '--no-audio')
-    if (-not $Windowed) { $opts += '--fullscreen' }
-    & "$scrcpyDir\scrcpy.exe" $opts
-    if ($LASTEXITCODE -ne 0 -and (& $adb -s $phone get-state 2>$null) -eq 'device') {
-        Stop-WithMessage "The phone's screen could not be shown.`n`nUnlock the phone and try again."
-    }
-}
-
 function Start-Desktop {
     Show-Progress 'Starting the desktop...'
     Read-Ahead (@('getprop ro.build.version.sdk', 'getprop ro.config.low_ram', 'getprop ro.build.fingerprint', 'wm size', 'wm density',
         'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME',
         'settings get secure default_input_method', 'settings get secure navigation_mode', 'settings get global policy_control',
         'settings get secure accessibility_enabled', 'settings get secure enabled_accessibility_services', 'cmd overlay list android',
-        "pm path $app", "dumpsys package $app", "sha256sum `$(pm path $app | cut -d: -f2)", 'cat /proc/meminfo',
+        "pm path $app", "dumpsys package $app", $apkHash, 'cat /proc/meminfo',
         'test -w /dev/uhid && echo yes', 'uname -r', 'date +%s', 'dumpsys power | grep mWakefulness=') + ($freeformKeys | ForEach-Object { "settings get global $_" }))
     $sdk = [int](Invoke-Phone 'getprop ro.build.version.sdk')
     if ($sdk -lt 21) { Stop-WithMessage 'miniDroid needs Android 5.0 or newer.' }
-    if ($sdk -lt 26) { Start-Mirror; return }
-    Enable-FloatingWindows
+    if ($sdk -ge 24) { Enable-FloatingWindows }   # Android 5 and 6 have no floating windows: apps fill the screen
     Show-Progress 'Starting the desktop...'
     Save-PhoneState   # before installing: a second home app makes Android forget the default one
     try {
@@ -623,12 +616,19 @@ function Start-Desktop {
         }
         # Starting the desktop switches its home-screen role back on, if a cable pulled last time switched it off.
         # (Waiting with "am start -W" can hang, so the loop waits up to 5 seconds for the role instead.)
-        $homes = 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
-        [void](Invoke-Phone "am start -n $deskActivity --ez sideways $("$($desk.Turned)".ToLower()); for i in 1 2 3 4 5 6 7 8 9 10; do $homes | grep -q '$deskHome' && break; sleep 0.5; done; cmd package set-home-activity $deskHome; ime enable $deskIme; ime set $deskIme")
-        # Open the desktop as the home screen, which replaces the copy started above. Without this, the Home
-        # button would open a second desktop. Skipped if the phone kept its own home screen.
-        $homeIntent = '-a android.intent.action.MAIN -c android.intent.category.HOME'
-        [void](Invoke-Phone "cmd package resolve-activity --brief $homeIntent | grep -q '$deskHome' && am start $homeIntent")
+        # Android 5 and 6 hold the desktop sideways too, or an app made for upright use would turn the whole screen.
+        $sideways = "$($desk.Turned -or $sdk -lt 24)".ToLower()
+        if ($sdk -ge 26) {
+            $homes = 'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
+            [void](Invoke-Phone "am start -n $deskActivity --ez sideways $sideways; for i in 1 2 3 4 5 6 7 8 9 10; do $homes | grep -q '$deskHome' && break; sleep 0.5; done; cmd package set-home-activity $deskHome; ime enable $deskIme; ime set $deskIme")
+            # Open the desktop as the home screen, which replaces the copy started above. Without this, the Home
+            # button would open a second desktop. Skipped if the phone kept its own home screen.
+            $homeIntent = '-a android.intent.action.MAIN -c android.intent.category.HOME'
+            [void](Invoke-Phone "cmd package resolve-activity --brief $homeIntent | grep -q '$deskHome' && am start $homeIntent")
+        }
+        # Android 5 to 7 can't be told which home screen to use, so the desktop stays an ordinary app, which the
+        # app brings back when the phone's own home screen opens (see NavService.java).
+        else { [void](Invoke-Phone "am start -n $deskActivity --ez sideways $sideways; ime enable $deskIme; ime set $deskIme") }
         # Some phones may refuse to turn the screen. They get the largest size that doesn't need it.
         if ($desk.Turned -and -not (Test-Sideways)) {
             $desk = Get-DesktopSize $false
@@ -698,13 +698,7 @@ $sdkAdb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 $adb = if (Test-Path $sdkAdb) { $sdkAdb } else { "$scrcpyDir\adb.exe" }
 $env:ADB = $adb
 $phone = Select-Phone
-if ($Uninstall -or $Restore) {
-    Hide-Progress
-    if ([int](Invoke-Phone 'getprop ro.build.version.sdk') -lt 26 -and -not (Test-Path (Get-StateFile))) {
-        [void][Windows.Forms.MessageBox]::Show('miniDroid only shows the screen of phones older than Android 8.0, and changes nothing on them. There is nothing to put back.', 'miniDroid')
-        exit 0
-    }
-}
+if ($Uninstall -or $Restore) { Hide-Progress }
 
 if ($Uninstall) {
     if (-not (Confirm-Choice 'Remove miniDroid from the phone and put its settings back?')) { exit 0 }
