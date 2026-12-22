@@ -11,7 +11,7 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - Home, ● and **Apps** all return to the same desktop. They used to open a second one.
 - An upright-only app opens in a tall, phone-shaped window
 - Stopping: screen size, icon size, home-screen layout, 3-button navigation, keyboard and accessibility settings all came back
-- A real cable pull (Samsung): the phone got its own screen size, icon size, home screen and keyboard back by itself, and the PC restored its navigation setting within 10 seconds of plugging in again
+- A real cable pull (Samsung, and HTC 10 with the desktop at twice the PC's size): the phone got its own screen size, icon size, home screen and keyboard back by itself, and the PC restored its navigation setting within 10 seconds of plugging in again
 - Controllers (Samsung, kernel 3.10), with a test Xbox 360 controller made by the driver MONECT uses: every button except Guide, both sticks and triggers, two at once, connecting and removing during a session, choosing and opening an app on the desktop
 - The same with a test PlayStation 4 controller, except its right stick, which wasn't tried
 - MONECT over Wi-Fi (Samsung), in its gamepad layout: all 18 controls in **Controller test**, and moving around in a real game
