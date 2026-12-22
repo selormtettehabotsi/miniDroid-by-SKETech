@@ -275,7 +275,8 @@ function Get-ScreenPixels {
 #    ("Turned"; the app holds it there, see Sideways.java), which has room for the PC's size on almost any phone.
 #  - Phones with little memory, as every open window needs room for its own pixels.
 #  - 1920 pixels across, the most that every phone's video encoder can be expected to handle.
-function Select-DesktopSize([int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, [int]$pcHeight, [int]$memoryMB, [bool]$mayTurn = $true) {
+# Get-SharperSizes goes beyond this on phones that can.
+function Select-DesktopSize([int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, [int]$pcHeight, [int]$memoryMB, [bool]$mayTurn = $true, [int]$align = 8) {
     $pixels = if ($memoryMB -ge 2700) { 1920 * 1200 } elseif ($memoryMB -ge 1400) { 1600 * 900 } else { 1366 * 768 }
     $pixels = [math]::Max($pixels, 1.3 * $phoneWidth * $phoneHeight)
     $most = (1, (1920 / $pcWidth), [math]::Sqrt($pixels / ($pcWidth * $pcHeight)) | Measure-Object -Minimum).Minimum
@@ -283,35 +284,80 @@ function Select-DesktopSize([int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, 
     $turned = ($most, (2 * $phoneHeight / $pcWidth), (2 * $phoneWidth / $pcHeight) | Measure-Object -Minimum).Minimum
     $turn = $mayTurn -and $pcWidth -gt $pcHeight -and $turned -gt $straight
     $scale = if ($turn) { $turned } else { $straight }
-    # Multiples of 8, because the video encoder needs them: any other size is resized on the phone
-    # and again on the PC, which makes text and icons look soft.
+    # Multiples of 8 (16 on some phones), because the video encoder needs them: any other size is resized on the
+    # phone and again on the PC, which makes text and icons look soft.
     [pscustomobject]@{
-        Width = [int][math]::Floor($pcWidth * $scale / 8 + 0.001) * 8; Height = [int][math]::Floor($pcHeight * $scale / 8 + 0.001) * 8; Turned = $turn
+        Width = [int][math]::Floor($pcWidth * $scale / $align + 0.001) * $align; Height = [int][math]::Floor($pcHeight * $scale / $align + 0.001) * $align; Turned = $turn
     }
 }
 
-# Strong phones draw the desktop at exactly twice the PC screen's size, and the PC shrinks it to fit. Apps then load
-# sharper pictures, small text is smoother, and colours keep the detail that video normally halves. It has to be
-# exactly twice: anything in between blends the pixels unevenly. Returns $desk unchanged if the phone can't do it.
-function Get-DoubleSize($desk, [int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, [int]$memoryMB, [bool]$mayTurn) {
-    if ($desk.Width -le $pcWidth - 8 -or $memoryMB -lt 2700) { return $desk }   # already smaller than the PC screen
-    $w = 2 * $desk.Width; $h = 2 * $desk.Height
-    if ($w * $h -gt 1.15 * $phoneWidth * $phoneHeight) { return $desk }   # not far more than its own screen has
-    $straight = $w -le 2 * $phoneWidth -and $h -le 2 * $phoneHeight
-    if (-not $straight -and -not ($mayTurn -and $w -gt $h -and $w -le 2 * $phoneHeight -and $h -le 2 * $phoneWidth)) { return $desk }
-    if ((Invoke-Phone 'getprop ro.config.low_ram') -eq 'true') { return $desk }
-    if (-not (Test-VideoSize (Invoke-Phone 'dumpsys media.player') $w $h)) { return $desk }
-    [pscustomobject]@{ Width = $w; Height = $h; Turned = -not $straight }
+# Sizes that look sharper than the usual one ($base), best first, for phones that may be strong enough:
+#  - Up to a 1920-pixel-wide PC screen: exactly twice the size, which the PC shrinks to fit. Apps then load sharper
+#    pictures, small text is smoother, and colours keep the detail that video normally halves. It has to be exactly
+#    twice: anything in between blends the pixels unevenly.
+#  - Wider PC screens: the screen's own size, or 2560 pixels across, instead of stretching 1920.
+# The limits are about drawing speed and memory. Whether the video encoder can keep up is asked separately.
+function Get-SharperSizes($base, [int]$phoneWidth, [int]$phoneHeight, [int]$pcWidth, [int]$pcHeight, [int]$memoryMB, [bool]$mayTurn, [int]$align = 8) {
+    $sizes = @()
+    if ($pcWidth -gt 1920) {
+        foreach ($across in @($pcWidth, 2560) | Where-Object { $_ -le $pcWidth } | Select-Object -Unique) {
+            $sizes += , @(([int][math]::Floor($across / $align) * $align), ([int][math]::Floor($pcHeight * $across / $pcWidth / $align + 0.001) * $align))
+        }
+    }
+    elseif ($base.Width -gt $pcWidth - $align) { $sizes += , @((2 * $base.Width), (2 * $base.Height)) }
+    foreach ($size in $sizes) {
+        $w, $h = $size
+        $times = $w * $h / ($phoneWidth * $phoneHeight)   # how much more it draws than for its own screen
+        if ($w * $h -gt 4300000 -or -not (($memoryMB -ge 3500 -and $times -le 1.7) -or ($memoryMB -ge 2700 -and $times -le 1.15))) { continue }
+        $straight = $w -le 2 * $phoneWidth -and $h -le 2 * $phoneHeight
+        if (-not $straight -and -not ($mayTurn -and $w -gt $h -and $w -le 2 * $phoneHeight -and $h -le 2 * $phoneWidth)) { continue }
+        [pscustomobject]@{ Width = $w; Height = $h; Turned = -not $straight; Sharper = $true }
+    }
 }
 
-# Whether the phone's own H.264 encoder (the first one listed, which scrcpy uses) can send this size 30 times a second.
-function Test-VideoSize([string]$codecs, [int]$w, [int]$h) {
-    if ($codecs -notmatch '(?s)Media type ''video/avc'':\s+(Encoder .*?)(?=\n\s*Encoder |\nMedia type|$)') { return $false }
-    $encoder = $Matches[1]
-    if ($encoder -notmatch 'size-range = "\d+x\d+-(\d+)x(\d+)"' -or $w -gt [int]$Matches[1] -or $h -gt [int]$Matches[2]) { return $false }
-    $blocks = [math]::Ceiling($w / 16) * [math]::Ceiling($h / 16)
-    if ($encoder -match 'block-count-range = "\d+-(\d+)"' -and $blocks -gt [long]$Matches[1]) { return $false }
-    $encoder -match 'blocks-per-second-range = "\d+-(\d+)"' -and 30 * $blocks -le [long]$Matches[1]
+# Asks the miniDroid app which sizes the phone's video encoder can send 30 times a second (see VideoSizes.java),
+# and what number its widths and heights must be a multiple of.
+function Get-VideoSizes([string[]]$sizes) {
+    $answer = Invoke-Phone "am broadcast -f 32 -n $app/.VideoSizes --es sizes '$($sizes -join ',')'"
+    $found = $answer -match 'align=(\d+) ok=([\dx,]*)'
+    [pscustomobject]@{ Align = if ($found) { [math]::Max(8, [int]$Matches[1]) } else { 8 }; Sizes = if ($found) { @($Matches[2] -split ',') } else { @() } }
+}
+
+# A sharper size is given up for good on a phone that can't keep up with it: at once if the video encoder failed,
+# or after two sessions in which an app was slow. A system update gives it another chance, and so does deleting the file.
+function Get-Strikes {
+    $file = Get-StateFile 'sharper.txt'
+    if (-not (Test-Path $file)) { return 0 }
+    $strikes, $build = (Get-Content $file -Raw).Trim() -split ' ', 2
+    if ($build -eq (Invoke-Phone 'getprop ro.build.fingerprint')) { [int]$strikes } else { 0 }
+}
+
+function Save-Strikes {
+    if ((Invoke-Phone "logcat -d -s scrcpy | tail -n 60 | grep -cE 'Retrying with -m|video encoder constraints'") -match '^[1-9]') { $strikes = 2 }
+    else {
+        # Slow: one in ten frames of a well-used app took over 50 ms. Android's own parts are left out.
+        $slow = $false; $name = ''; $frames = 0
+        foreach ($line in (Invoke-Phone "dumpsys gfxinfo | grep -E 'Graphics info|Total frames|90th percentile'") -split '\r?\n') {
+            if ($line -match '\[([^\]]+)\]') { $name = $Matches[1] }
+            elseif ($line -match 'Total frames rendered: (\d+)') { $frames = [int]$Matches[1] }
+            elseif ($line -match '90th percentile: (\d+)ms' -and $frames -ge 600 -and [int]$Matches[1] -gt 50 -and $name -notin 'system', 'com.android.systemui') { $slow = $true }
+        }
+        if (-not $slow) { return }
+        $strikes = (Get-Strikes) + 1
+    }
+    "$strikes $(Invoke-Phone 'getprop ro.build.fingerprint')" | Out-File (Get-StateFile 'sharper.txt') -Encoding ascii
+}
+
+# Android 8 to 12 enlarge an app's pictures if it has none for exactly this density, unless the density is a little
+# higher; then they shrink larger ones, which looks sharper. So go up to that point if it is within 7%.
+function Get-SharpDensity([int]$density, [int]$sdk) {
+    if ($sdk -ge 33) { return $density }   # newer versions already prefer the larger pictures
+    foreach ($pair in (120, 160), (160, 240), (240, 320), (320, 480), (480, 640)) {
+        $low, $high = $pair
+        $point = [int][math]::Ceiling((-$high + [math]::Sqrt($high * $high + 8.0 * $low * $high)) / 2)
+        if ($density -gt $low -and $density -lt $point -and $point -le 1.07 * $density) { return $point }
+    }
+    $density
 }
 
 function Get-DesktopSize([bool]$mayTurn = $true) {
@@ -331,11 +377,18 @@ function Get-DesktopSize([bool]$mayTurn = $true) {
     else {
         $screen = Get-ScreenPixels
         $memory = if ((Invoke-Phone 'cat /proc/meminfo') -match 'MemTotal:\s+(\d+)') { [int]($Matches[1] / 1024) } else { 0 }
-        $desk = Select-DesktopSize $pw $ph $screen.Width $screen.Height $memory $mayTurn
-        $desk = Get-DoubleSize $desk $pw $ph $screen.Width $memory $mayTurn
+        $align = (Get-VideoSizes).Align
+        $desk = Select-DesktopSize $pw $ph $screen.Width $screen.Height $memory $mayTurn $align
+        $sharper = @(Get-SharperSizes $desk $pw $ph $screen.Width $screen.Height $memory $mayTurn $align)
+        if ($sharper -and (Invoke-Phone 'getprop ro.config.low_ram') -ne 'true' -and (Get-Strikes) -lt 2) {
+            $can = (Get-VideoSizes ($sharper | ForEach-Object { "$($_.Width)x$($_.Height)" })).Sizes
+            $best = $sharper | Where-Object { "$($_.Width)x$($_.Height)" -in $can } | Select-Object -First 1
+            if ($best) { $desk = $best }
+        }
     }
     $desk | Add-Member Size $(if ($desk.Turned) { "$($desk.Height)x$($desk.Width)" } else { "$($desk.Width)x$($desk.Height)" })
-    $desk | Add-Member Density ([int][math]::Round([math]::Max(72, $desk.Height * 0.23 * $TextScale)))
+    $density = [int][math]::Round([math]::Max(72, $desk.Height * 0.23 * $TextScale))
+    $desk | Add-Member Density (Get-SharpDensity $density ([int](Invoke-Phone 'getprop ro.build.version.sdk')))
     $desk
 }
 
@@ -444,10 +497,10 @@ function Start-Desktop {
     if ($sdk -lt 26) { Stop-WithMessage 'miniDroid needs Android 8.0 or newer.' }
     Enable-FloatingWindows
     Show-Progress 'Starting the desktop...'
-    $desk = Get-DesktopSize
     Save-PhoneState   # before installing: a second home app makes Android forget the default one
     try {
         Install-App
+        $desk = Get-DesktopSize   # asks the app
         # A badly wrong phone clock breaks secure websites, so copy this PC's time.
         $now = [DateTimeOffset]::UtcNow
         $phoneTime = 0L
@@ -500,6 +553,7 @@ function Start-Desktop {
         if ($LASTEXITCODE -eq 1 -and $opts -notcontains '--no-audio' -and (& $adb -s $phone get-state 2>$null) -eq 'device') {
             & "$scrcpyDir\scrcpy.exe" ($opts + '--no-audio')
         }
+        if ($desk.Sharper -and (& $adb -s $phone get-state 2>$null) -eq 'device') { Save-Strikes }
     }
     finally {
         Hide-Progress
