@@ -11,10 +11,11 @@ Options:
   -Serial <id>       which phone to use when several are connected (see "adb devices")
   -Size <W>x<H>      desktop resolution, instead of the automatic one
   -TextScale <n>     1 is normal, 1.2 is 20% bigger
+  -Smooth            up to 60 frames a second instead of a sharper picture
 #>
 [CmdletBinding()]
 param(
-    [switch]$Windowed, [switch]$Restore, [switch]$Uninstall, [switch]$Shortcut,
+    [switch]$Windowed, [switch]$Smooth, [switch]$Restore, [switch]$Uninstall, [switch]$Shortcut,
     [string]$Serial,
     [ValidatePattern('^(\d+x\d+)?$')][string]$Size,
     [ValidateRange(0.5, 2.0)][double]$TextScale = 1
@@ -383,12 +384,14 @@ function Get-SharperSizes($base, [int]$phoneWidth, [int]$phoneHeight, [int]$pcWi
     }
 }
 
-# Asks the miniDroid app which sizes the phone's video encoder can send 30 times a second (see VideoSizes.java),
-# and what number its widths and heights must be a multiple of.
+# Asks the miniDroid app which sizes the phone's video encoder can send 30 and 60 times a second (see
+# VideoSizes.java), and what number its widths and heights must be a multiple of.
 function Get-VideoSizes([string[]]$sizes) {
     $answer = Invoke-Phone "am broadcast -f 32 -n $app/.VideoSizes --es sizes '$($sizes -join ',')'"
-    $found = $answer -match 'align=(\d+) ok=([\dx,]*)'
-    [pscustomobject]@{ Align = if ($found) { [math]::Max(8, [int]$Matches[1]) } else { 8 }; Sizes = if ($found) { @($Matches[2] -split ',') } else { @() } }
+    if ($answer -match 'align=(\d+) ok=([\dx,]*) ok60=([\dx,]*)') {
+        return [pscustomobject]@{ Align = [math]::Max(8, [int]$Matches[1]); Sizes = @($Matches[2] -split ','); Sizes60 = @($Matches[3] -split ',') }
+    }
+    [pscustomobject]@{ Align = 8; Sizes = @(); Sizes60 = @() }
 }
 
 # A sharper size is given up for good on a phone that can't keep up with it: at once if the video encoder failed,
@@ -445,11 +448,18 @@ function Get-DesktopSize([bool]$mayTurn = $true) {
     else {
         $screen = Get-ScreenPixels
         $memory = if ((Invoke-Phone 'cat /proc/meminfo') -match 'MemTotal:\s+(\d+)') { [int]($Matches[1] / 1024) } else { 0 }
-        $align = (Get-VideoSizes).Align
-        $desk = Select-DesktopSize $pw $ph $screen.Width $screen.Height $memory $mayTurn $align
-        $sharper = @(Get-SharperSizes $desk $pw $ph $screen.Width $screen.Height $memory $mayTurn $align)
-        if ($sharper -and (Invoke-Phone 'getprop ro.config.low_ram') -ne 'true' -and (Get-Strikes) -lt 2) {
-            $can = (Get-VideoSizes ($sharper | ForEach-Object { "$($_.Width)x$($_.Height)" })).Sizes
+        # Most encoders need multiples of 8 or less, so ask about those sizes straight away, and again only if not.
+        $align = 8; $video = $null; $asked = 0
+        do {
+            if ($video) { $align = $video.Align }
+            $desk = Select-DesktopSize $pw $ph $screen.Width $screen.Height $memory $mayTurn $align
+            $sharper = @(Get-SharperSizes $desk $pw $ph $screen.Width $screen.Height $memory $mayTurn $align)
+            $video = Get-VideoSizes (@($desk) + $sharper | ForEach-Object { "$($_.Width)x$($_.Height)" })
+        } while ($video.Align -ne $align -and ++$asked -lt 2)
+        # Smoother movement where it costs little: at the usual size, on phones with memory to spare.
+        if ($memory -ge 2700 -and "$($desk.Width)x$($desk.Height)" -in $video.Sizes60) { $desk | Add-Member Fps 60 }
+        if ($sharper -and -not $Smooth -and (Invoke-Phone 'getprop ro.config.low_ram') -ne 'true' -and (Get-Strikes) -lt 2) {
+            $can = $video.Sizes
             $best = $sharper | Where-Object { "$($_.Width)x$($_.Height)" -in $can } | Select-Object -First 1
             if ($best) { $desk = $best }
         }
@@ -614,8 +624,10 @@ function Start-Desktop {
         # Too low a bit rate smears icon edges and small text, and a larger picture needs more. Phones with
         # little memory get a lighter stream.
         $perMillion = if ($slow) { 6 } else { 8 }
+        $fps = if ($desk.Fps) { $desk.Fps } else { 30 }
+        if ($fps -gt 30) { $perMillion *= 1.5 }
         $bitRate = "$([int][math]::Max($perMillion, [math]::Ceiling($perMillion * $desk.Width * $desk.Height / 1e6)))M"
-        $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', "--video-bit-rate=$bitRate")
+        $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', "--max-fps=$fps", "--video-bit-rate=$bitRate")
         if ($sdk -lt 30 -or $slow) { $opts += '--no-audio' }   # sound forwarding needs Android 11 and some spare power
         if (-not $Windowed) { $opts += '--fullscreen' }
         if (Enable-Controllers) { $opts += '--gamepad=uhid' }
