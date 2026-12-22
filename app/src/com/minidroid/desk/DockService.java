@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -15,6 +16,7 @@ import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -30,6 +32,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -46,10 +49,14 @@ public class DockService extends Service {
     };
 
     private WindowManager wm;
+    private static final int MAX_RECENT = 3;
+
     private LinearLayout dock;   // slides out from the left edge
+    private LinearLayout icons;  // the part of the dock with the apps
     private View edge;           // a thin strip along the left edge that brings the dock out
     private View sideways;       // an invisible window that keeps the screen on its side (see Sideways)
     private final Runnable appsChanged = () -> { if (dock != null) { hide(); show(); } };
+    private final Runnable iconsChanged = () -> { if (dock != null) fillIcons(); };
     private final Runnable slideAway = this::slideAway;
 
     // If the cable stays out for a few seconds, the PC can't put the phone back, so the phone does.
@@ -72,6 +79,7 @@ public class DockService extends Service {
         super.onCreate();
         wm = getSystemService(WindowManager.class);
         Apps.addChangeListener(appsChanged);
+        Apps.addDockListener(iconsChanged);
         registerReceiver(usb, new IntentFilter(Fallback.USB_STATE));   // sticky: also reports the state now
     }
 
@@ -96,6 +104,7 @@ public class DockService extends Service {
         handler.removeCallbacks(unplugged);
         unregisterReceiver(usb);
         Apps.removeChangeListener(appsChanged);
+        Apps.removeDockListener(iconsChanged);
         hide();
         if (sideways != null) wm.removeView(sideways);
         super.onDestroy();
@@ -140,11 +149,15 @@ public class DockService extends Service {
         apps.setOnClickListener(v -> { goHome(); slideAway(); });
         bar.addView(apps);
 
-        View line = new View(this);
-        line.setBackgroundColor(0x40FFFFFF);
-        LinearLayout.LayoutParams lineSize = new LinearLayout.LayoutParams(dp(30), Math.max(1, dp(1)));
-        lineSize.setMargins(0, dp(6), 0, dp(6));
-        bar.addView(line, lineSize);
+        // With many apps or large text, this part gets shorter and scrolls, so the buttons below always fit.
+        icons = new LinearLayout(this);
+        icons.setOrientation(LinearLayout.VERTICAL);
+        icons.setGravity(Gravity.CENTER_HORIZONTAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(icons);
+        bar.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        addLine(bar);
 
         addButton(bar, R.drawable.nav_back, "Back", () -> NavService.press(AccessibilityService.GLOBAL_ACTION_BACK));
         addButton(bar, R.drawable.nav_home, "Home", () -> { if (!NavService.press(AccessibilityService.GLOBAL_ACTION_HOME)) goHome(); return true; });
@@ -168,7 +181,7 @@ public class DockService extends Service {
         bar.setVisibility(View.GONE);   // a hidden dock has no size, so it doesn't block clicks
         dock = bar;
         // Usually the app list is already loaded and the icons go in before the dock is shown.
-        Apps.get(this, all -> { if (dock == bar) addPinned(bar, all); });
+        fillIcons();
         wm.addView(bar, lp);
 
         View strip = new View(this);
@@ -252,58 +265,92 @@ public class DockService extends Service {
         b.setContentDescription(label);
         b.setTooltipText(label);
         b.setPadding(dp(8), dp(6), dp(8), dp(6));
-        bar.addView(b, new LinearLayout.LayoutParams(dp(40), dp(36)));
+        bar.addView(b, new LinearLayout.LayoutParams(dp(40), dp(32)));
         return b;
     }
 
-    private void addPinned(LinearLayout bar, List<Apps.App> all) {
-        int at = 1;   // after the Apps button, before the line and the system buttons
-        for (Apps.App a : pinned(all)) {
-            ImageView iv = new ImageView(this);
-            iv.setImageDrawable(a.icon);
-            iv.setContentDescription(a.label);
-            iv.setTooltipText(a.label);
-            iv.setPadding(dp(4), dp(4), dp(4), dp(4));
-            iv.setOnClickListener(v -> { Apps.open(this, a); slideAway(); });
-            bar.addView(iv, at++, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        }
+    private void addLine(LinearLayout to) {
+        View line = new View(this);
+        line.setBackgroundColor(0x40FFFFFF);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(30), Math.max(1, dp(1)));
+        size.setMargins(0, dp(5), 0, dp(5));
+        to.addView(line, size);
+    }
+
+    // The pinned apps, then the latest others opened in this session.
+    private void fillIcons() {
+        LinearLayout to = icons;
+        Apps.get(this, all -> {
+            if (to != icons) return;
+            to.removeAllViews();
+            List<Apps.App> pinned = pinned(this, all);
+            for (Apps.App a : pinned) addIcon(to, a);
+            int n = 0;
+            for (ComponentName name : Apps.recent()) {
+                Apps.App a = Apps.byName(all, name);
+                if (a == null || pinned.contains(a) || n == MAX_RECENT) continue;
+                if (n++ == 0) addLine(to);
+                addIcon(to, a);
+            }
+        });
+    }
+
+    private void addIcon(LinearLayout to, Apps.App a) {
+        ImageView iv = new ImageView(this);
+        // Its own copy: the desktop draws the same icon at another size.
+        Drawable.ConstantState shared = a.icon.getConstantState();
+        iv.setImageDrawable(shared == null ? a.icon : shared.newDrawable(getResources()));
+        iv.setContentDescription(a.label);
+        iv.setTooltipText(a.label);
+        iv.setPadding(dp(4), dp(4), dp(4), dp(4));
+        iv.setOnClickListener(v -> { Apps.open(this, a); slideAway(); });
+        to.addView(iv, new LinearLayout.LayoutParams(dp(44), dp(44)));
+    }
+
+    /** The apps in the dock: the person's choice, or the usual ones. */
+    static List<Apps.App> pinned(Context c, List<Apps.App> all) {
+        List<ComponentName> chosen = Apps.pins(c);
+        if (chosen == null) return usual(c, all);
+        List<Apps.App> out = new ArrayList<>();
+        for (ComponentName n : chosen) add(out, Apps.byName(all, n));
+        return out;
     }
 
     /**
-     * The apps to pin, in order: files, browser, gallery, camera, messages, settings. They are found
+     * The usual apps, in order: files, browser, gallery, camera, messages, settings. They are found
      * by what they do rather than by name, so this works in any language. Missing ones are skipped.
      */
-    private List<Apps.App> pinned(List<Apps.App> all) {
+    private static List<Apps.App> usual(Context c, List<Apps.App> all) {
         int defaults = PackageManager.MATCH_DEFAULT_ONLY;
         List<Apps.App> out = new ArrayList<>();
 
-        Apps.App files = find(all, category("android.intent.category.APP_FILES"), 0);
+        Apps.App files = find(c, all, category("android.intent.category.APP_FILES"), 0);
         for (int i = 0; files == null && i < FILE_MANAGERS.length; i++) files = byPackage(all, FILE_MANAGERS[i]);
         add(out, files);
 
-        add(out, find(all, new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+        add(out, find(c, all, new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
                 .addCategory(Intent.CATEGORY_BROWSABLE), defaults));
 
-        Apps.App gallery = find(all, category(Intent.CATEGORY_APP_GALLERY), 0);
-        if (gallery == null) gallery = find(all, new Intent(Intent.ACTION_VIEW)
+        Apps.App gallery = find(c, all, category(Intent.CATEGORY_APP_GALLERY), 0);
+        if (gallery == null) gallery = find(c, all, new Intent(Intent.ACTION_VIEW)
                 .setDataAndType(Uri.parse("content://media/external/images/media/1"), "image/*"), defaults);
         add(out, gallery);
 
-        add(out, find(all, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), defaults));
+        add(out, find(c, all, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), defaults));
 
-        Apps.App messages = byPackage(all, Telephony.Sms.getDefaultSmsPackage(this));
-        if (messages == null) messages = find(all, category(Intent.CATEGORY_APP_MESSAGING), 0);
+        Apps.App messages = byPackage(all, Telephony.Sms.getDefaultSmsPackage(c));
+        if (messages == null) messages = find(c, all, category(Intent.CATEGORY_APP_MESSAGING), 0);
         add(out, messages);
 
-        add(out, find(all, new Intent(Settings.ACTION_SETTINGS), defaults));
+        add(out, find(c, all, new Intent(Settings.ACTION_SETTINGS), defaults));
         return out;
     }
 
     private static Intent category(String c) { return new Intent(Intent.ACTION_MAIN).addCategory(c); }
 
     /** The app that handles i: the person's chosen default if there is one, otherwise the first that can. */
-    private Apps.App find(List<Apps.App> all, Intent i, int flags) {
-        PackageManager pm = getPackageManager();
+    private static Apps.App find(Context c, List<Apps.App> all, Intent i, int flags) {
+        PackageManager pm = c.getPackageManager();
         List<ResolveInfo> found = new ArrayList<>();
         ResolveInfo preferred = pm.resolveActivity(i, flags);   // may be the "choose an app" screen
         if (preferred != null) found.add(preferred);

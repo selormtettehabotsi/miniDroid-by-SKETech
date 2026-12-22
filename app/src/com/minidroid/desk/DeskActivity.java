@@ -2,6 +2,7 @@ package com.minidroid.desk;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -19,6 +20,7 @@ import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
@@ -99,6 +101,7 @@ public class DeskActivity extends Activity {
         grid.setSelector(chosen);
         grid.setAdapter(adapter);
         grid.setOnItemClickListener((p, v, pos, id) -> launch(shown.get(pos)));
+        grid.setOnItemLongClickListener((p, v, pos, id) -> { menu(v, shown.get(pos)); return true; });
         root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
         grid.requestFocus();
@@ -179,6 +182,24 @@ public class DeskActivity extends Activity {
     }
 
     @Override public void onBackPressed() { search.setText(""); }
+
+    // Holding the mouse button on an app. (Right-click is Back.)
+    private void menu(View at, Apps.App a) {
+        PopupMenu m = new PopupMenu(this, at);
+        if (!a.fullScreen) {
+            m.getMenu().add("Open full screen").setOnMenuItemClickListener(i -> { search.setText(""); Apps.openFullScreen(this, a); return true; });
+            m.getMenu().add("Open in a new window").setOnMenuItemClickListener(i -> { search.setText(""); Apps.openWindow(this, a); return true; });
+        }
+        List<ComponentName> pins = new ArrayList<>();
+        for (Apps.App p : DockService.pinned(this, all)) pins.add(p.name);
+        boolean pinned = pins.contains(a.name);
+        m.getMenu().add(pinned ? "Remove from dock" : "Add to dock").setOnMenuItemClickListener(i -> {
+            if (pinned) pins.remove(a.name); else pins.add(a.name);
+            Apps.setPins(this, pins);
+            return true;
+        });
+        m.show();
+    }
 
     private void launch(Apps.App a) {
         search.setText("");

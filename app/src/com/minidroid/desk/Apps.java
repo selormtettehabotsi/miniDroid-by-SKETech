@@ -19,7 +19,9 @@ import android.view.WindowManager;
 import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -125,7 +127,22 @@ final class Apps {
                 || o == ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT || o == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
     }
 
+    /** Opens an app, or brings it back if it was opened before in this session. */
     static void open(Context c, App a) {
+        // An app that was already open on the phone would come back as it was, over the whole screen and laid out for
+        // the phone, because Android doesn't turn an open app into a window. So the first time in a session it is
+        // opened a second time, and the phone's own copy is left alone.
+        start(c, a, a.fullScreen, !a.fullScreen && !recent.contains(a.name));
+    }
+
+    static void openWindow(Context c, App a) { start(c, a, false, true); }
+
+    /** Fills the screen with an app, using the copy that already does if there is one. */
+    static void openFullScreen(Context c, App a) { start(c, a, true, recent.contains(a.name) && !filling.contains(a.name)); }
+
+    private static void start(Context c, App a, boolean fullScreen, boolean anew) {
+        if (fullScreen) filling.add(a.name);
+        if (!a.fullScreen) opened(a);
         Point s = new Point();
         ((WindowManager) c.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRealSize(s);
         float d = c.getResources().getDisplayMetrics().density;
@@ -141,15 +158,61 @@ final class Apps {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 .setComponent(a.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        if (anew) i.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         ActivityOptions o = ActivityOptions.makeBasic();
-        if (!a.fullScreen) o.setLaunchBounds(new Rect(left, top, left + w, top + h));
+        if (!fullScreen) o.setLaunchBounds(new Rect(left, top, left + w, top + h));
         Bundle b = o.toBundle();
-        b.putInt("android.activity.windowingMode", a.fullScreen ? WINDOWING_MODE_FULLSCREEN : WINDOWING_MODE_FREEFORM);
+        b.putInt("android.activity.windowingMode", fullScreen ? WINDOWING_MODE_FULLSCREEN : WINDOWING_MODE_FREEFORM);
         try {
             c.startActivity(i, b);
         } catch (Exception e) {
             Toast.makeText(c, "Could not open " + a.label, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // The apps opened during this session, latest first. Android doesn't tell an app which others are still open,
+    // so a closed one stays listed; choosing it opens it again.
+    private static final List<ComponentName> recent = new ArrayList<>();
+    private static final Set<ComponentName> filling = new HashSet<>();   // those opened full screen
+    private static final List<Runnable> dockListeners = new ArrayList<>();
+
+    static List<ComponentName> recent() { return recent; }
+
+    private static void opened(App a) {
+        recent.remove(a.name);
+        recent.add(0, a.name);
+        dockChanged();
+    }
+
+    /** Runs r when the dock's apps change: one was opened, pinned or unpinned. */
+    static void addDockListener(Runnable r) { dockListeners.add(r); }
+
+    static void removeDockListener(Runnable r) { dockListeners.remove(r); }
+
+    private static void dockChanged() { for (Runnable r : new ArrayList<>(dockListeners)) r.run(); }
+
+    /** The apps the person chose for the dock, in order, or null if they never changed it. */
+    static List<ComponentName> pins(Context c) {
+        String saved = c.getSharedPreferences("dock", Context.MODE_PRIVATE).getString("pins", null);
+        if (saved == null) return null;
+        List<ComponentName> out = new ArrayList<>();
+        for (String s : saved.split("\n")) {
+            ComponentName n = ComponentName.unflattenFromString(s);
+            if (n != null) out.add(n);
+        }
+        return out;
+    }
+
+    static void setPins(Context c, List<ComponentName> pins) {
+        StringBuilder s = new StringBuilder();
+        for (ComponentName n : pins) s.append(n.flattenToString()).append('\n');
+        c.getSharedPreferences("dock", Context.MODE_PRIVATE).edit().putString("pins", s.toString()).apply();
+        dockChanged();
+    }
+
+    static App byName(List<App> all, ComponentName n) {
+        for (App a : all) if (a.name.equals(n)) return a;
+        return null;
     }
 
     private Apps() {}
