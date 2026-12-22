@@ -572,6 +572,21 @@ function Enable-Controllers {
     catch { $false }   # the desktop still works without controllers
 }
 
+# Android 5 to 7 can't have the desktop, which needs Android's floating windows. scrcpy can still show the
+# phone's own screen on this PC, to use with the mouse and keyboard. Nothing on the phone is changed.
+function Start-Mirror {
+    $version = Invoke-Phone 'getprop ro.build.version.release'
+    Hide-Progress
+    if (-not (Confirm-Choice "This phone has Android $version. The desktop needs Android 8.0 or newer.`n`nShow the phone's own screen on this PC instead? You can use it with the mouse and keyboard.")) { exit 0 }
+    # Sound forwarding needs Android 11, so the sound stays on the phone.
+    $opts = @("--serial=$phone", '--window-title=miniDroid', '--stay-awake', '--turn-screen-off', '--max-fps=30', '--video-bit-rate=8M', '--no-audio')
+    if (-not $Windowed) { $opts += '--fullscreen' }
+    & "$scrcpyDir\scrcpy.exe" $opts
+    if ($LASTEXITCODE -ne 0 -and (& $adb -s $phone get-state 2>$null) -eq 'device') {
+        Stop-WithMessage "The phone's screen could not be shown.`n`nUnlock the phone and try again."
+    }
+}
+
 function Start-Desktop {
     Show-Progress 'Starting the desktop...'
     Read-Ahead (@('getprop ro.build.version.sdk', 'getprop ro.config.low_ram', 'getprop ro.build.fingerprint', 'wm size', 'wm density',
@@ -581,7 +596,8 @@ function Start-Desktop {
         "pm path $app", "dumpsys package $app", "sha256sum `$(pm path $app | cut -d: -f2)", 'cat /proc/meminfo',
         'test -w /dev/uhid && echo yes', 'uname -r', 'date +%s', 'dumpsys power | grep mWakefulness=') + ($freeformKeys | ForEach-Object { "settings get global $_" }))
     $sdk = [int](Invoke-Phone 'getprop ro.build.version.sdk')
-    if ($sdk -lt 26) { Stop-WithMessage 'miniDroid needs Android 8.0 or newer.' }
+    if ($sdk -lt 21) { Stop-WithMessage 'miniDroid needs Android 5.0 or newer.' }
+    if ($sdk -lt 26) { Start-Mirror; return }
     Enable-FloatingWindows
     Show-Progress 'Starting the desktop...'
     Save-PhoneState   # before installing: a second home app makes Android forget the default one
@@ -682,7 +698,13 @@ $sdkAdb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 $adb = if (Test-Path $sdkAdb) { $sdkAdb } else { "$scrcpyDir\adb.exe" }
 $env:ADB = $adb
 $phone = Select-Phone
-if ($Uninstall -or $Restore) { Hide-Progress }
+if ($Uninstall -or $Restore) {
+    Hide-Progress
+    if ([int](Invoke-Phone 'getprop ro.build.version.sdk') -lt 26 -and -not (Test-Path (Get-StateFile))) {
+        [void][Windows.Forms.MessageBox]::Show('miniDroid only shows the screen of phones older than Android 8.0, and changes nothing on them. There is nothing to put back.', 'miniDroid')
+        exit 0
+    }
+}
 
 if ($Uninstall) {
     if (-not (Confirm-Choice 'Remove miniDroid from the phone and put its settings back?')) { exit 0 }
