@@ -32,6 +32,8 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 
 Tecno C8 (Android 5.0.2, under 1 GB of memory, 1366x768 PC): the desktop at 1360x768 with the phone's apps, the dock (pointing at the left edge), apps opening full screen and staying sideways, Home (middle-click) bringing the desktop back, and all phone settings the same after a session. Android 5 can't dismiss the lock screen from the PC, so unlock it on the desktop with the mouse.
 
+Apps that opened by themselves during these tests were the Tecno's faulty touchscreen, not miniDroid: it reported about 25 touches a second along its bottom edge with nothing touching it.
+
 Android 5 and 6: floating windows aren't possible (Android refuses the commands for them), and the phone can't be told to use the desktop as its home screen, so the app brings the desktop back whenever the phone's own home screen opens.
 
 ## Tested on an Android 15 emulator
@@ -62,7 +64,6 @@ Android 5 and 6: floating windows aren't possible (Android refuses the commands 
 13. **Clicking one of the latest apps in the dock**, which should bring its window back. The phone locked before this could be tried.
 14. **Dropping an `.apk` onto the desktop**, which scrcpy should install.
 15. **Android 6 and 7.** Android 7 should get floating windows the same way as Android 8; not tried, as there is no Android 7 phone or emulator here. Also a cable pull on Android 5 to 7.
-16. **Ghost touches.** While a session runs, the phone's own screen is dark but still takes touches. On the Tecno something touched the bottom of the screen about 25 times a second and opened apps. Check whether that was the phone or something resting on it.
 
 ## Known gaps
 
