@@ -1,6 +1,6 @@
 # How to use miniDroid by SKETech
 
-You need a Windows 10 or 11 PC, an Android phone (8.0 or newer for the desktop; 5.0 to 7 only show the phone's own screen), and a USB cable that can transfer data.
+You need a Windows 10 or 11 PC, an Android phone (5.0 or newer; on 5 and 6, apps open full screen instead of in windows), and a USB cable that can transfer data.
 
 ## Part 1: Prepare the phone (once)
 

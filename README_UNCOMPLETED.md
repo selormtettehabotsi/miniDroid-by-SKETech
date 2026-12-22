@@ -30,7 +30,9 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - **Restore phone.cmd** after miniDroid was ended abruptly (HTC 10)
 - Dropping a file onto the desktop copies it to the phone's Download folder (HTC 10, with a simulated drop)
 
-Tecno C8 (Android 5.0.2, under 1 GB of memory): miniDroid offers to show the phone's own screen, which fills the PC screen (or a window with `-Windowed`) and works with the mouse. `-Restore` says there is nothing to put back. 46 phone settings were the same before and after. Not checked: whether the phone's own screen really goes dark while mirroring.
+Tecno C8 (Android 5.0.2, under 1 GB of memory, 1366x768 PC): the desktop at 1360x768 with the phone's apps, the dock (pointing at the left edge), apps opening full screen and staying sideways, Home (middle-click) bringing the desktop back, and all phone settings the same after a session. Android 5 can't dismiss the lock screen from the PC, so unlock it on the desktop with the mouse.
+
+Android 5 and 6: floating windows aren't possible (Android refuses the commands for them), and the phone can't be told to use the desktop as its home screen, so the app brings the desktop back whenever the phone's own home screen opens.
 
 ## Tested on an Android 15 emulator
 
@@ -59,6 +61,8 @@ Tecno C8 (Android 5.0.2, under 1 GB of memory): miniDroid offers to show the pho
 12. **First-time setup and a cable pull with the faster opening and closing.** Both use the changed code and were last tested before it.
 13. **Clicking one of the latest apps in the dock**, which should bring its window back. The phone locked before this could be tried.
 14. **Dropping an `.apk` onto the desktop**, which scrcpy should install.
+15. **Android 6 and 7.** Android 7 should get floating windows the same way as Android 8; not tried, as there is no Android 7 phone or emulator here. Also a cable pull on Android 5 to 7.
+16. **Ghost touches.** While a session runs, the phone's own screen is dark but still takes touches. On the Tecno something touched the bottom of the screen about 25 times a second and opened apps. Check whether that was the phone or something resting on it.
 
 ## Known gaps
 
