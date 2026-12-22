@@ -60,12 +60,13 @@ powershell -ExecutionPolicy Bypass -File miniDroid.ps1 -Windowed
 
 ## Compatibility
 
-miniDroid needs Android 8.0 or newer. It has been tested on:
+The desktop needs Android 8.0 or newer. On Android 5 to 7, miniDroid offers to show the phone's own screen on the PC instead, to use with the mouse and keyboard, and changes nothing on the phone. It has been tested on:
 
 | Device | Android | Result |
 |---|---|---|
 | Samsung Galaxy Grand Prime (SM-G530H, under 1 GB RAM, LineageOS 18.1) | 11 | Works |
 | Google Pixel 6 emulator | 15 | Works |
+| Tecno C8 (720x1280, under 1 GB RAM) | 5.0 | Screen mirroring only |
 
 Other phones should work but are **untested**. Phone makers change how Android handles windows, so some may behave differently. Please [send a phone report](https://github.com/selormtettehabotsi/miniDroid-by-SKETech/issues/new?template=phone-report.yml), whether it works or not.
 

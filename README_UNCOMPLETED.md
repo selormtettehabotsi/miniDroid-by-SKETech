@@ -30,6 +30,8 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - **Restore phone.cmd** after miniDroid was ended abruptly (HTC 10)
 - Dropping a file onto the desktop copies it to the phone's Download folder (HTC 10, with a simulated drop)
 
+Tecno C8 (Android 5.0.2, under 1 GB of memory): miniDroid offers to show the phone's own screen, which fills the PC screen (or a window with `-Windowed`) and works with the mouse. `-Restore` says there is nothing to put back. 46 phone settings were the same before and after. Not checked: whether the phone's own screen really goes dark while mirroring.
+
 ## Tested on an Android 15 emulator
 
 - A session, the left dock, and the dock's icons with the phone in French
