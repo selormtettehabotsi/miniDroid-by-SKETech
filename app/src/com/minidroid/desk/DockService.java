@@ -16,6 +16,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.IBinder;
@@ -35,7 +36,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The dock: a launcher for apps and the back, home and recent-apps buttons, above the app windows. */
+/** The dock: a launcher for apps and the back, home, recent-apps and volume buttons, above the app windows. */
 public class DockService extends Service {
     // File managers that don't say they are one, so they are recognised by name instead.
     private static final String[] FILE_MANAGERS = {
@@ -148,6 +149,8 @@ public class DockService extends Service {
         addButton(bar, R.drawable.nav_back, "Back", () -> NavService.press(AccessibilityService.GLOBAL_ACTION_BACK));
         addButton(bar, R.drawable.nav_home, "Home", () -> { if (!NavService.press(AccessibilityService.GLOBAL_ACTION_HOME)) goHome(); return true; });
         addButton(bar, R.drawable.nav_recents, "Recent apps", () -> NavService.press(AccessibilityService.GLOBAL_ACTION_RECENTS));
+        addVolumeButton(bar, R.drawable.volume_up, "Volume up", AudioManager.ADJUST_RAISE);
+        addVolumeButton(bar, R.drawable.volume_down, "Volume down", AudioManager.ADJUST_LOWER);
 
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("h:mm");
@@ -227,16 +230,27 @@ public class DockService extends Service {
     private interface Press { boolean run(); }
 
     private void addButton(LinearLayout bar, int icon, String label, Press press) {
+        ImageView b = systemButton(bar, icon, label);
+        b.setOnClickListener(v -> {
+            if (!press.run()) Toast.makeText(this, label + " needs the miniDroid dock buttons service. Right-click goes back.", Toast.LENGTH_SHORT).show();
+            slideAway();
+        });
+    }
+
+    // The dock stays out after a click, because changing the volume usually takes a few.
+    private void addVolumeButton(LinearLayout bar, int icon, String label, int direction) {
+        systemButton(bar, icon, label).setOnClickListener(v -> getSystemService(AudioManager.class)
+                .adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI));
+    }
+
+    private ImageView systemButton(LinearLayout bar, int icon, String label) {
         ImageView b = new ImageView(this);
         b.setImageResource(icon);
         b.setContentDescription(label);
         b.setTooltipText(label);
         b.setPadding(dp(8), dp(6), dp(8), dp(6));
-        b.setOnClickListener(v -> {
-            if (!press.run()) Toast.makeText(this, label + " needs the miniDroid dock buttons service. Right-click goes back.", Toast.LENGTH_SHORT).show();
-            slideAway();
-        });
         bar.addView(b, new LinearLayout.LayoutParams(dp(40), dp(36)));
+        return b;
     }
 
     private void addPinned(LinearLayout bar, List<Apps.App> all) {

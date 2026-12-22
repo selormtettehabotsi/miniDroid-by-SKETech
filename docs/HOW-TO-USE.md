@@ -41,6 +41,7 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 | Go back | Right-click, or click ◀ in the dock |
 | Return to the desktop | Click **Apps** or ● in the dock, or middle-click |
 | Switch between apps | Click ■ in the dock |
+| Change the volume | Click the speaker buttons in the dock, or press **left Alt + Up** or **left Alt + Down** |
 | Type | Click a text box and use the PC keyboard |
 | Use a controller | Connect it to the PC by cable, Bluetooth or MONECT. D-pad or left stick to choose an app, A to open it |
 | Check a controller | Open **Controller test** on the desktop and press every button. Hold **Back** to leave |
