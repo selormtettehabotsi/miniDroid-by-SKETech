@@ -626,6 +626,10 @@ function Start-Desktop {
             $answer = [Windows.Forms.MessageBox]::Show("The phone is locked. Unlock it so its sound can play on this PC, then click OK.`n`nClick Cancel to start without sound.", 'miniDroid', 'OKCancel')
             if ($answer -ne 'OK') { $opts += '--no-audio' }
         }
+        # On Android 11 sound can only be captured while an app of adb's own is in front. scrcpy opens one, but gives up
+        # after half a second, which is too short while the phone is busy with the desktop. So open it beforehand;
+        # scrcpy closes it when the sound has started.
+        if ($sdk -eq 30 -and $opts -notcontains '--no-audio') { [void](Invoke-Phone 'am start -n com.android.shell/.HeapDumpActivity') }
         & "$scrcpyDir\scrcpy.exe" $opts
         # scrcpy ends the whole session when sound capture fails, which happens on some phones.
         # If the phone is still connected, carry on without sound.
