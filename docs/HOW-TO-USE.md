@@ -21,7 +21,7 @@ You need a Windows 10 or 11 PC, an Android phone (8.0 or newer), and a USB cable
 1. Save anything open on the phone. It will restart once.
 2. Plug the phone into the PC and unlock it.
 3. In the extracted folder, double-click **miniDroid.cmd**. If Windows shows a security warning, check that you downloaded the file from the link above before you allow it.
-4. When the phone asks **Allow USB debugging?**, tick **Always allow from this computer** and tap **Allow**. If miniDroid says the phone hasn't allowed this PC yet, double-click **miniDroid.cmd** again.
+4. When the phone asks **Allow USB debugging?**, tick **Always allow from this computer** and tap **Allow**. miniDroid waits for this and then carries on by itself.
 5. Click **Yes** when miniDroid asks to set up the phone, then wait for it to restart.
 6. Unlock the phone, then click **OK** on the PC. The desktop opens in full screen.
 
@@ -57,8 +57,8 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 
 | Problem | What to do |
 |---|---|
-| "No phone found" | Try another cable or USB port, and check that USB debugging is on |
-| "The phone hasn't allowed this PC yet" | Unlock the phone, accept the prompt, and start again |
+| miniDroid keeps saying "Plug the phone into this PC" | Try another cable or USB port, and check that USB debugging is on |
+| miniDroid keeps asking you to tap **Allow** | Unlock the phone and look for the prompt. If there is none, unplug the cable and plug it in again |
 | The phone still looks like a desktop after stopping | If the cable came out, wait a few seconds. If it still looks wrong, plug it in and double-click **Restore phone.cmd** |
 | The dock has disappeared | This is normal while Settings is open. Middle-click to return to the desktop |
 | Clicking ◀ ● ■ in the dock says it "needs the miniDroid dock buttons service" | Stop and start miniDroid again. If it keeps happening, your phone may block this; right-click and middle-click still work |

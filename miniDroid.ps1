@@ -57,8 +57,33 @@ function Hide-Progress {
     if ($script:splash) { $script:splash.Close(); $script:splash = $null }
 }
 
+# A small window with a Cancel button, for as long as the person has something to do on the phone.
+function Show-Waiting($text) {
+    if (-not $script:waiting) {
+        Hide-Progress
+        $script:cancelled = $false
+        $script:waiting = New-Object Windows.Forms.Form -Property @{
+            Text = 'miniDroid'; ClientSize = '430,190'; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedDialog'
+            MaximizeBox = $false; MinimizeBox = $false; TopMost = $true; BackColor = 'White'
+        }
+        $label = New-Object Windows.Forms.Label -Property @{ Bounds = '20,15,390,120'; TextAlign = 'MiddleLeft'; Font = 'Segoe UI,10' }
+        $button = New-Object Windows.Forms.Button -Property @{ Bounds = '320,145,90,30'; Text = 'Cancel' }
+        $button.Add_Click({ $script:cancelled = $true })
+        $script:waiting.Add_FormClosing({ $script:cancelled = $true })
+        $script:waiting.Controls.AddRange(@($label, $button))
+        $script:waiting.CancelButton = $button
+        $script:waiting.Show()
+    }
+    if ($script:waiting.Controls[0].Text -ne $text) { $script:waiting.Controls[0].Text = $text }
+}
+
+function Hide-Waiting {
+    if ($script:waiting) { $script:waiting.Dispose(); $script:waiting = $null }
+}
+
 function Stop-WithMessage($text) {
     Hide-Progress
+    Hide-Waiting
     [void][Windows.Forms.MessageBox]::Show($text, 'miniDroid')
     exit 1
 }
@@ -87,19 +112,37 @@ function Install-Scrcpy {
     finally { Remove-Item $zip -ErrorAction SilentlyContinue }
 }
 
-function Select-Phone {
-    & $adb start-server 2>$null
-    $all = @(& $adb devices -l | ForEach-Object {
-        if ($_ -match '^(\S+)\s+(device|unauthorized|offline)\b(.*)$') {
+function Get-Phones {
+    $all = @(& $adb devices -l 2>$null | ForEach-Object {
+        if ($_ -match '^(\S+)\s+(device|unauthorized|offline|authorizing|connecting)\b(.*)$') {
             $id = $Matches[1]; $state = $Matches[2]
             $model = if ($Matches[3] -match 'model:(\S+)') { $Matches[1] -replace '_', ' ' }
             [pscustomobject]@{ Model = $model; Serial = $id; State = $state }
         }
     })
     if ($Serial) { $all = @($all | Where-Object Serial -eq $Serial) }
-    if (-not $all) { Stop-WithMessage "No phone found.`n`nPlug it in with a USB data cable and check that USB debugging is on." }
-    $ready = @($all | Where-Object State -eq 'device')
-    if (-not $ready) { Stop-WithMessage "The phone hasn't allowed this PC yet.`n`nUnlock it, accept the USB debugging prompt, then try again." }
+    $all
+}
+
+# Picks the phone, waiting for one to be plugged in and to allow this PC.
+function Select-Phone {
+    & $adb start-server 2>$null
+    $offline = 0
+    while (-not ($ready = @(($all = @(Get-Phones)) | Where-Object State -eq 'device'))) {
+        # A phone that was just plugged in is "offline" for a moment. If it stays so, only replugging helps.
+        $offline = if ($all | Where-Object State -eq 'offline') { $offline + 1 } else { 0 }
+        Show-Waiting $(if ($all | Where-Object State -eq 'unauthorized') {
+            "Almost there. Unlock the phone and tap Allow on 'Allow USB debugging?'.`n`nTick 'Always allow from this computer' so it won't ask again."
+        } elseif ($offline -gt 8) {
+            "The phone is connected but isn't answering.`n`nUnplug the cable and plug it in again. If that doesn't help, try another USB port or cable."
+        } elseif ($all) { 'Connecting to the phone...' }
+        else {
+            "Plug the phone into this PC with a USB data cable. miniDroid then starts by itself.`n`nAlready plugged in? Check that USB debugging is on (Settings > Developer options), or try another cable."
+        })
+        for ($i = 0; $i -lt 10 -and -not $script:cancelled; $i++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
+        if ($script:cancelled) { exit 0 }
+    }
+    if ($script:waiting) { Hide-Waiting; Show-Progress 'Phone found...' }
     if ($ready.Count -eq 1) { return $ready[0].Serial }
     $pick = $ready | Out-GridView -Title 'miniDroid: choose a phone' -OutputMode Single
     if (-not $pick) { exit 0 }
