@@ -24,6 +24,11 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
 - 15 minutes of that with a YouTube video, a calculator and a clock open, while charging: the battery went from 35.7 to 39.5 °C and stayed there, at about 30 frames a second while the video played. The phone lowered its top processor speed from 2.07 to 1.56 GHz, without a visible drop.
 - Sound on the PC gets louder and quieter with the dock's volume buttons (measured)
 - Asking the phone which video sizes it can send (HTC 10), and going back to the usual size on a phone marked as too slow
+- Faster opening (HTC 10): the picture appears after about 11 seconds instead of 17
+- Opening apps and choosing the dock's apps (HTC 10): apps already open on the phone open in a window, **Open full screen**, **Open in a new window**, **Add to dock**, **Remove from dock**, and the latest apps showing in the dock
+- `-Smooth` (HTC 10): started at 1360x768 and set to 60 frames a second. The real frame rate wasn't measured.
+- **Restore phone.cmd** after miniDroid was ended abruptly (HTC 10)
+- Dropping a file onto the desktop copies it to the phone's Download folder (HTC 10, with a simulated drop)
 
 ## Tested on an Android 15 emulator
 
@@ -47,6 +52,11 @@ HTC 10 (LineageOS 18.1, Android 11) and Samsung SM-G530H (LineageOS 18.1, Androi
    - a phone with a MediaTek chip and a 1920x1080 PC, which should now get 1920x1072 without being resized
    - a strong phone and a 1920x1080 PC, started with `-Size 3840x2160`
 8. **The slightly higher density on Android 8 to 12**, which makes everything about 3 to 6% bigger.
+10. **The changes of 22 December on any phone but the HTC 10**: waiting for the phone, faster opening and closing, 60 frames a second, and the dock's menu and latest apps. On a phone with little memory, check that opening an app a second time isn't too heavy.
+11. **Starting with no phone plugged in**, then plugging in a real one. The waiting window was tested by acting out the steps, and closed once for an unknown reason with a real phone.
+12. **First-time setup and a cable pull with the faster opening and closing.** Both use the changed code and were last tested before it.
+13. **Clicking one of the latest apps in the dock**, which should bring its window back. The phone locked before this could be tried.
+14. **Dropping an `.apk` onto the desktop**, which scrcpy should install.
 
 ## Known gaps
 

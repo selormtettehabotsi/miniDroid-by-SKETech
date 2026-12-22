@@ -50,6 +50,7 @@ powershell -ExecutionPolicy Bypass -File miniDroid.ps1 -Windowed
 | Option | What it does |
 |---|---|
 | `-Windowed` | Starts in a window instead of full screen |
+| `-Smooth` | Puts smooth movement before sharpness: the usual picture size, at up to 60 frames a second if the phone can do it |
 | `-Size 1080x600` | Sets the desktop resolution. A smaller one is softer, but easier for a slow phone. On a 1920x1080 PC, a strong phone can try `3840x2160` for a sharper picture |
 | `-TextScale 1.2` | Makes everything 20% bigger |
 | `-Serial <id>` | Picks a phone when several are connected |
@@ -74,6 +75,8 @@ Known limits:
 - If the cable comes out during a session on Android 11 or newer, the phone keeps gesture navigation until you plug it back into the PC.
 - The desktop is drawn at your PC screen's own resolution when the phone can manage it, up to 1920 pixels across. Phones with less than about 3 GB of memory get a smaller picture on large PC screens, which looks a little softer.
 - Phones with about 4 GB of memory or more can get a sharper picture, if their video encoder can send it: twice the PC's size on small PC screens such as 1366x768, and 2560 pixels across on PC screens wider than 1920. If the video fails, or apps are slow in two sessions, miniDroid goes back to the usual size on that phone. To let it try again, delete the phone's `.sharper.txt` file in the `state` folder.
+- The picture is sent 60 times a second at the usual size, on phones with about 3 GB of memory or more whose video encoder can do it, and 30 times a second otherwise. The sharper sizes use 30; `-Smooth` chooses 60 instead.
+- An app that was already open on the phone opens a second time, in a window. If you close that window and open the app again, the phone's own full-screen copy comes back. Hold the mouse button on the app and choose **Open in a new window**.
 - Sound plays on the PC on Android 11 and newer. On Android 11 the phone must be unlocked when the desktop starts; miniDroid reminds you. On low-memory phones sound stays on the phone.
 - Xiaomi, Redmi and POCO phones also need **USB debugging (Security settings)** turned on.
 - The PC side runs only on Windows for now. Help with macOS and Linux is welcome.

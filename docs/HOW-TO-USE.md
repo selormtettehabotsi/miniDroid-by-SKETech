@@ -35,6 +35,10 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 |---|---|
 | Show the dock | Move the mouse to the left edge of the screen. It slides out, and hides again when the mouse leaves |
 | Open an app | Click its icon on the desktop or in the dock |
+| Return to an app you opened | Click it in the dock. The last few you opened are below the line |
+| Open an app full screen, or in a second window | Hold the mouse button on its icon on the desktop, then choose |
+| Choose which apps are in the dock | Hold the mouse button on an app on the desktop, then click **Add to dock** or **Remove from dock** |
+| Copy a file to the phone | Drag it from a PC folder onto the desktop (start with `-Windowed`, or press **left Alt + F** first). It goes to the phone's **Download** folder. An `.apk` file is installed instead |
 | Find an app | Click **Search apps**, type its name and press **Enter** |
 | Move a window | Drag the bar at the top of the window |
 | Close a window | Click the **X** at its top right |
@@ -62,6 +66,8 @@ Plug in and unlock the phone, then double-click **miniDroid.cmd**.
 | The phone still looks like a desktop after stopping | If the cable came out, wait a few seconds. If it still looks wrong, plug it in and double-click **Restore phone.cmd** |
 | The dock has disappeared | This is normal while Settings is open. Middle-click to return to the desktop |
 | Clicking ◀ ● ■ in the dock says it "needs the miniDroid dock buttons service" | Stop and start miniDroid again. If it keeps happening, your phone may block this; right-click and middle-click still work |
+| An app opens over the whole screen instead of in a window | It was already open on the phone. Hold the mouse button on its icon and choose **Open in a new window** |
+| Movement isn't smooth enough | Start with `-Smooth` (see [Options](../README.md#options)). The picture is a little softer |
 | It is slow | Close some windows. Phones with little memory manage two or three light apps |
 | Websites won't open | Check the phone's Wi-Fi. Some networks need you to sign in through the browser first |
 
